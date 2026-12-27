@@ -1530,3 +1530,17 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
 #duet-vn .dv-seg button { flex: 1; padding: 7px 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 0.84rem; font-weight: 600; }
 #duet-vn .dv-seg button[aria-pressed="true"] { background: var(--pink); color: var(--pink-ink); }
 #duet-vn .dv-drawer-head button { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--edge2); background: var(--glass2); color: var(--text); }
+
+/* the separate Duet Library window (wand menu): same shapes, one colour per tab */
+#duet-lib-panel { border: 1.5px solid #ff7cbf; border-radius: 18px; background: #12151c; color: #f6f8fb; }
+#duet-lib-panel header { background: linear-gradient(100deg, rgba(255, 124, 191, 0.28), rgba(125, 211, 252, 0.18)); }
+#duet-lib-panel .duet-lib-tabs button { --k: #ff7cbf; padding: 7px 14px; border: 1.5px solid var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); font-weight: 600; }
+#duet-lib-panel .duet-lib-tabs button:nth-child(2) { --k: #86efac; }
+#duet-lib-panel .duet-lib-tabs button:nth-child(3) { --k: #c084fc; }
+#duet-lib-panel .duet-lib-tabs button:nth-child(4) { --k: #fde047; }
+#duet-lib-panel .duet-lib-tabs button.active { background: var(--k); color: #14101a; border-color: var(--k); }
+#duet-lib-body .row { flex-wrap: wrap; margin-bottom: 8px; padding: 9px 12px; border: 0; border-left: 4px solid var(--k, #ff7cbf); border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+#duet-lib-body .row:nth-child(4n + 2) { --k: #7dd3fc; }
+#duet-lib-body .row:nth-child(4n + 3) { --k: #86efac; }
+#duet-lib-body .row:nth-child(4n + 4) { --k: #c084fc; }
+#duet-lib-body .tag { border-color: color-mix(in srgb, var(--k, #ff7cbf) 60%, transparent); background: color-mix(in srgb, var(--k, #ff7cbf) 18%, transparent); }
