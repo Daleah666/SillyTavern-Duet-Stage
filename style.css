@@ -1180,7 +1180,7 @@ body.st-duet-vn:not(.duet-stowed) #duet-banner {
 .dv-fig.is-empty figcaption { bottom: 14px; }
 #duet-scene.is-solo .dv-fig.r { left: auto; right: 18px; width: min(38vw, 520px); height: min(92vh, 960px); }
 body.duet-panel-open #duet-scene.is-solo .dv-fig.r { right: calc(var(--duet-panel-w, 0px) + 12px); }
-body.duet-calm .dv-fig img, body.duet-calm #duet-muse { animation: none; }
+body.duet-calm .dv-fig .dv-stand img, body.duet-calm #duet-muse { animation: none; }
 
 /* the chat column: beside her when she is alone on stage, between the two when you are both there */
 #duet-log { bottom: calc(var(--duet-comp-h, 150px) + 66px); gap: 22px; padding: 16px 8px 8px; }
@@ -1419,3 +1419,114 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
     #duet-scene.is-habit #duet-composer,
     #duet-scene.is-habit #duet-under { left: 8px; right: 8px; width: auto; }
 }
+
+/* ---------- 0.7.0: her place on the stage ---------- */
+/* the old sway carried a -50% shift, so she jumped sideways whenever another animation took its place (Calm, or while she is replying) */
+@keyframes dv-sway { 0%, 100% { transform: rotate(-0.35deg); } 50% { transform: translateY(-8px) rotate(0.35deg); } }
+.dv-stand img { animation: dv-sway 5.2s ease-in-out infinite; }
+.dv-stand { position: absolute; inset: 0; container-type: size; transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1); }
+.dv-fig.is-turned .dv-stand { transform: scaleX(-1); }
+.dv-stand img,
+.dv-fig:not(.is-sprite) .dv-stand img { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: contain; object-position: center bottom; opacity: 1; transition: opacity 0.26s ease; }
+.dv-stand img.is-coming, .dv-stand img.is-leaving { opacity: 0 !important; }
+/* a card portrait, not a cut-out: a framed picture instead of a cut-off figure */
+.dv-fig:not(.is-sprite) .dv-stand img { left: 50%; bottom: 9%; width: auto; height: auto; max-width: 82%; max-height: 72%; translate: -50% 0; border-radius: 24px; }
+#duet-scene.is-habit .dv-fig.r.is-placed { transition: left 0.46s cubic-bezier(0.3, 1.2, 0.5, 1), width 0.4s ease, opacity 0.3s ease; }
+#duet-scene.is-habit .dv-fig.r.is-dragging { transition: none; }
+/* square stills and tall clips get the same height, so a new mood never changes her size */
+.dv-fig.is-placed.is-sprite .dv-stand img { height: min(100cqh, 104cqw); }
+.dv-fig.is-placed .dv-stand img { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
+.dv-fig.is-dragging .dv-stand img { cursor: grabbing; }
+#duet-scene.is-habit .dv-fig.r.is-behind { opacity: 0.45; }
+#duet-scene.is-habit .dv-fig.r.is-behind.is-dragging { opacity: 0.85; }
+.dv-fig.is-placed figcaption { display: none; }
+.dv-standbar { display: none; }
+.dv-fig.is-placed .dv-standbar { position: absolute; z-index: 3; left: 50%; bottom: 10px; translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--box2); border: 1px solid var(--edge2); white-space: nowrap; pointer-events: auto; opacity: 0.35; transition: opacity 0.2s; }
+.dv-fig.is-placed:hover .dv-standbar, .dv-standbar:focus-within { opacity: 1; }
+.dv-standbar span { margin-right: 4px; color: var(--muted); font: 500 0.72rem/1 var(--f-body); }
+#duet-vn .dv-standbar button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--glass2); color: var(--text); font-size: 1rem; line-height: 1; }
+#duet-vn .dv-standbar button:hover { background: var(--rc); color: #130a10; }
+@media (prefers-reduced-motion: reduce) { .dv-stand, .dv-stand img, #duet-scene.is-habit .dv-fig.r.is-placed { transition: none; } }
+
+/* ---------- 0.7.0: You two ---------- */
+#duet-vn .dv-rel-now { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; border-radius: 16px; border: 1.5px solid var(--s); background: color-mix(in srgb, var(--s) 20%, var(--panel)); color: var(--text); }
+#duet-vn .dv-rel-now:hover { background: color-mix(in srgb, var(--s) 32%, var(--panel)); }
+.dv-rel-now i { font: normal 2rem/1 system-ui, sans-serif; }
+.dv-rel-now span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dv-rel-now b { font: 500 1.05rem/1.2 var(--f-head); }
+.dv-rel-now small { color: var(--muted); font-size: 0.74rem; }
+.dv-rel-now em { font-style: normal; font-size: 0.74rem; color: var(--s); }
+.dv-rel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+#duet-vn .dv-rel-tile { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 10px; text-align: left; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--s) 45%, transparent); background: color-mix(in srgb, var(--s) 13%, var(--panel)); color: var(--text); }
+#duet-vn .dv-rel-tile:hover { background: color-mix(in srgb, var(--s) 32%, var(--panel)); }
+#duet-vn .dv-rel-tile[aria-pressed="true"] { border: 2px solid var(--s); background: color-mix(in srgb, var(--s) 34%, var(--panel)); }
+.dv-rel-tile i { font: normal 1.3rem/1 system-ui, sans-serif; }
+.dv-rel-tile b { font: 600 0.78rem/1.2 var(--f-body); }
+.dv-rel-hint { margin: 0; color: var(--muted); font-size: 0.78rem; }
+#duet-vn .dv-rel-hint button, #duet-vn .dv-rel-auto { padding: 3px 12px; border-radius: 999px; border: 1px solid var(--edge2); background: var(--glass); color: var(--text); font-size: 0.76rem; }
+#duet-vn .dv-rel-auto { padding: 9px 12px; }
+
+/* ---------- 0.7.0: Library by feeling ---------- */
+.dv-feels { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#duet-vn .dv-feel { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--k) 55%, transparent); background: color-mix(in srgb, var(--k) 12%, transparent); color: var(--text); font-size: 0.82rem; }
+#duet-vn .dv-feel[aria-pressed="true"] { background: var(--k); color: #14101a; font-weight: 600; }
+.dv-feel i { font-style: normal; }
+.dv-feel small { opacity: 0.7; }
+.dv-shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.dv-shelf { position: relative; margin: 0; }
+#duet-vn .dv-shelf > button:first-child { display: flex; flex-direction: column; width: 100%; padding: 0; overflow: hidden; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--k) 60%, transparent); background: color-mix(in srgb, var(--k) 10%, var(--panel)); color: var(--text); }
+#duet-vn .dv-shelf > button:first-child:hover { border-color: var(--k); }
+#duet-vn .dv-shelf.is-on > button:first-child { border-color: var(--k); box-shadow: 0 0 0 2px var(--k); }
+#duet-lib .dv-shelf img { width: 100%; height: 118px; max-height: none; object-fit: contain; object-position: center bottom; }
+.dv-shelf b { padding: 4px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.72rem/1.2 var(--f-body); background: color-mix(in srgb, var(--k) 22%, var(--panel)); }
+.dv-shelf em { position: absolute; top: 6px; right: 6px; padding: 2px 6px; border-radius: 999px; background: #c9f07a; color: #14101a; font: 700 0.6rem/1.2 var(--f-body); }
+#duet-vn .dv-del { width: 100%; margin-top: 4px; padding: 5px; border-radius: 8px; border: 1px solid #f87171; background: none; color: #fca5a5; font-size: 0.74rem; }
+#duet-vn .dv-del.is-sure { background: #dc2626; color: #fff; }
+#duet-vn .dv-follow { width: 100%; padding: 10px; border-radius: 12px; border: 0; background: var(--pink); color: var(--pink-ink); font-weight: 600; }
+#duet-vn .dv-libedit { margin-top: 10px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge); background: none; color: var(--muted); font-size: 0.78rem; }
+.dv-more { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; }
+.dv-more summary { cursor: pointer; padding: 4px 0; color: var(--text); font-weight: 600; }
+.dv-more[open] summary { margin-bottom: 8px; }
+
+/* ---------- 0.7.0: Cast folders ---------- */
+.dv-castbar { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.dv-castbar small { margin-left: auto; color: var(--faint); }
+#duet-vn .dv-castbar button { padding: 7px 12px; border-radius: 999px; font-size: 0.82rem; }
+.dv-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#duet-vn .dv-ideas button { padding: 8px 14px; border-radius: 12px; border: 1px dashed var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--text); font-size: 0.82rem; }
+.dv-castgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.dv-cast, .dv-folder { position: relative; border-radius: 14px; }
+.dv-cast { cursor: grab; }
+#duet-vn .dv-castgrid .dv-tile { width: 100%; height: 100%; padding: 0; overflow: hidden; border-radius: 14px; }
+.dv-castgrid .dv-tile img { width: 100%; height: auto; max-height: none; aspect-ratio: 3 / 4; object-fit: cover; object-position: center top; }
+.dv-castgrid .dv-tile b { padding: 2px 8px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.76rem/1.2 var(--f-body); }
+#duet-vn .dv-cast.is-on .dv-tile { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+#duet-vn .dv-cast.is-picked .dv-tile { border-color: var(--lime); box-shadow: 0 0 0 2px var(--lime); }
+.dv-tick { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, 0.55); color: #fff; font-weight: 700; pointer-events: none; }
+.dv-cast.is-picked .dv-tick { background: var(--lime); border-color: var(--lime); color: #14101a; }
+.dv-cast.is-lifted { opacity: 0.4; }
+.dv-cast.is-over, .dv-folder.is-over { outline: 3px solid var(--lime); outline-offset: 2px; scale: 1.05; transition: scale 0.15s; }
+.dv-cast.is-over::after { content: "📁 New folder"; position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px; background: rgba(10, 14, 6, 0.72); color: var(--lime); font: 600 0.84rem/1.2 var(--f-body); pointer-events: none; }
+.dv-folder::before { content: ""; position: absolute; top: -5px; left: 12px; width: 44%; height: 12px; border-radius: 8px 8px 0 0; background: var(--f); }
+#duet-vn .dv-folder .dv-tile { position: relative; border: 2px solid var(--f); background: color-mix(in srgb, var(--f) 26%, var(--panel)); }
+.dv-folder .dv-tile small { position: absolute; top: 8px; right: 8px; min-width: 24px; padding: 4px 6px; box-sizing: border-box; text-align: center; border-radius: 999px; background: var(--f); color: #14101a; font: 700 0.74rem/1 var(--f-body); }
+.dv-nocover { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; font-size: 2.4rem; }
+.dv-openfolder { margin: 8px 0 10px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--f); background: color-mix(in srgb, var(--f) 16%, var(--panel)); }
+.dv-openfolder header { display: flex; gap: 8px; border-radius: 10px; }
+.dv-openfolder header.is-over { outline: 3px dashed var(--lime); outline-offset: 3px; }
+#duet-vn .dv-openfolder header button { flex: none; padding: 8px 14px; border-radius: 10px; background: var(--f); color: #14101a; font-weight: 600; border: 0; }
+#duet-vn .dv-openfolder #duet-folder-name { flex: 1; min-width: 0; font: 500 1rem/1.2 var(--f-head); }
+.dv-dots { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; }
+#duet-vn .dv-dot { width: 26px; height: 26px; flex: none; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--f); }
+#duet-vn .dv-dot[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--f); }
+#duet-vn .dv-unfold { margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--edge2); background: none; color: var(--muted); font-size: 0.74rem; }
+.dv-openfolder .dv-note { margin: 0; }
+.dv-cast-tools { position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; gap: 4px; }
+#duet-vn .dv-cast-tools button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--edge2); background: rgba(10, 12, 18, 0.8); color: var(--text); font-size: 0.95rem; line-height: 1; }
+#duet-vn .dv-cast-tools button[aria-pressed="true"] { background: var(--gold); color: #14101a; }
+
+/* the drawer's own small buttons wear the stage's clothes too */
+#duet-vn .dv-seg { gap: 0; margin-bottom: 8px; padding: 3px; border-radius: 999px; background: var(--glass); }
+#duet-vn .dv-seg button { flex: 1; padding: 7px 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 0.84rem; font-weight: 600; }
+#duet-vn .dv-seg button[aria-pressed="true"] { background: var(--pink); color: var(--pink-ink); }
+#duet-vn .dv-drawer-head button { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--edge2); background: var(--glass2); color: var(--text); }

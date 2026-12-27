@@ -13,7 +13,7 @@ const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'te
 
 const portrait = (name, hue) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 70% 62%)"/><stop offset="1" stop-color="hsl(${hue} 60% 28%)"/></linearGradient></defs>
-<circle cx="200" cy="150" r="84" fill="url(#g)"/><path d="M70 600 C70 380 130 270 200 270 C270 270 330 380 330 600 Z" fill="url(#g)"/>
+${/boxed/.test(name) ? '<rect width="400" height="600" fill="#445"/>' : ''}<circle cx="200" cy="150" r="84" fill="url(#g)"/><path d="M70 600 C70 380 130 270 200 270 C270 270 330 380 330 600 Z" fill="url(#g)"/>
 <text x="200" y="560" font-family="sans-serif" font-size="34" fill="#fff" text-anchor="middle" opacity=".85">${name}</text></svg>`;
 
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };

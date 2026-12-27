@@ -57,6 +57,15 @@ The game panel follows the chat. Four notes: **Scene** (where you are and what i
 - 0.4.0's placeholder level (one per 20 lines) is gone.
 - Under 820px the game panel becomes a short strip above the stage (the Duet slides its panel off screen there instead).
 
+## Comfort pass (0.7.0)
+
+- **One steady picture** (`stand.js`). Before, every SillyTavern event rebuilt her `<img>`: clips restarted, a mood picture only arrived at the next click, clips and stills had different sizes, and the idle sway carried a -50% shift, so she jumped sideways when another animation replaced it. Now the picture is only touched when it changes, it cross-fades, and every picture has the same height. While she is replying she holds her pose.
+- **Skip boxed pictures** (switch). A still whose four corners are filled in shows as a square on the stage. Another picture for the same mood is used. Files are only read, never changed.
+- **She steps aside** (switch). `place()` measures the open panels, from this extension and the others Del uses, and puts her in the free part of the stage. She turns while a menu is open (Settings has a checkbox). Drag her; the bar under her flips, sizes and resets. Saved as `stand: { x, size, flip }`. In a tight window the chat column gives up width first; with no room at all she fades behind it.
+- **Library** (`librarylook.js`). Eight feelings, one colour each, filter chips. A tap makes her wear a picture (`pins[avatar]`); *Follow her mood again* clears it. Delete sits behind a button and asks once more.
+- **You two** (`bond.js`). Ten statuses. The scene read also asks for one of them; without it the guess comes from the bond line or Card Creator's bars. A status you tap is saved as `duet_scene.rel` with `by: 'you'` and added to her prompt as one line. A guess never is.
+- **Cast folders** (`castfolders.js`). They are SillyTavern tags with `folder_type: 'CLOSED'`, so they show in SillyTavern's own list too. Drag one character onto another, onto a folder, or onto *← All* to take her out; *Pick a few* does the same without dragging. The colour is the tag's own; covers are avatar file names in `castFolders.covers`. *Unfold* removes a folder made here and keeps every character; a tag that was there before only stops being a folder.
+
 ## The Duet Staging link (sync.js, 0.3.1)
 
 With the **Duet Stage Companion** Chrome extension (0.2.0+, `chrome-companion/` in the desktop-companion repo) installed, a 🔗 button appears in SillyTavern's top bar. Open Duet Staging (the Claude page) in another tab of the same Chrome and the dot turns green. From then on:
@@ -92,7 +101,7 @@ The Claude page cannot be framed or opened as a linked popup (its `frame-ancesto
 
 SillyTavern's extension settings, and **More → Settings** on the stage, each have a checkbox:
 
-Stage takeover, Side panel, Chats, Cast, Card, Memory, Library, Stage sprites, Subliminals, Inner voice, Solo Stage, Talk layout, Drive sync, Mirror, Reply suggestions, Duet Staging link.
+Stage takeover, Side panel, Chats, Cast, Card, Memory, Library, Stage sprites, She steps aside, Skip boxed pictures, Subliminals, Inner voice, Solo Stage, Talk layout, Drive sync, Mirror, Reply suggestions, Duet Staging link.
 
 Turning one off hides that part and skips its work. The chat SillyTavern already had keeps working. Saved lines, cards and tokens stay where they were. The side-panel element stays in the page when its switch is off, so another extension looking for `#duet-side-panel` does not crash. Stage takeover off removes the column styling and the visual-novel shell.
 

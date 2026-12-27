@@ -13,6 +13,10 @@
 import { FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
+import { bootStand, place, showPicture, tidyPick } from './stand.js';
+import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
+import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
+import { shelfHTML } from './librarylook.js';
 import {
     beginSignIn,
     beginSignInHere,
@@ -75,6 +79,9 @@ const S = {
     gameSig: '',
     fillBusy: false,
     fillDone: null,
+    relOpen: false,
+    cast: { open: '', picking: false, picked: new Set(), sure: false, drag: '' },
+    lib: { filter: 'all', edit: false, sure: '' },
 };
 
 let recognition = null;
@@ -103,6 +110,8 @@ function prefs() {
     if (typeof s.sugType !== 'string') s.sugType = 'spicy';
     if (typeof s.sugAuto !== 'boolean') s.sugAuto = false;
     if (typeof s.calm !== 'boolean') s.calm = false;
+    if (!s.pins || typeof s.pins !== 'object') s.pins = {};
+    folderPrefs(s);
     return s;
 }
 
@@ -249,7 +258,18 @@ function spriteFolders(ch) {
     return folders;
 }
 
+/* one look at a folder a minute is enough; adding or deleting a picture forgets it */
+const spriteLists = new Map();
+
 async function fetchSprites(folder) {
+    const kept = spriteLists.get(folder);
+    if (kept && Date.now() - kept.at < 60000) return kept.list;
+    const list = await askSprites(folder);
+    spriteLists.set(folder, { at: Date.now(), list });
+    return list;
+}
+
+async function askSprites(folder) {
     const res = await fetch(`/api/sprites/get?name=${encodeURIComponent(folder)}`);
     if (!res.ok) return [];
     const data = await res.json();
@@ -599,7 +619,8 @@ function gameHTML(ctx, ch) {
         const v = (pct(h.aff) + pct(h.trust) + pct(h.spark) + pct(h.comfort)) / 4;
         HEART_STAGES.forEach(([n, label]) => { if (v >= n) stage = label; });
     }
-    const bond = String(notes.bond || stage);
+    const rel = relOf(notes, h);
+    const relNow = statusOf(rel.id);
     const name = ch?.name || ctx.name2 || 'Her';
     const meter = (k, label, value, color, extra = '') => `<div class="dv-meter" data-bar="${k}" style="--m:${color}"><span>${label}</span>${extra}<i><s style="width:${value}%"></s></i></div>`;
     const bars = h
@@ -611,10 +632,11 @@ function gameHTML(ctx, ch) {
     /* an empty mood or bond shows what the stage already knows (her line's tag, Card Creator's bars) greyed out */
     const field = (k, label, max, guess) => `<label class="dv-note-row"><span>${label}${by(k)}</span><input id="duet-note-${k}" data-note="${k}" type="text" maxlength="${max}" value="${esc(notes[k] || '')}" placeholder="${esc(guess || (auto ? 'AI fills this' : '–'))}" aria-label="${label}"></label>`;
     const fill = auto ? `<button type="button" class="dv-fill" data-act="scene-fill"${S.fillBusy ? ' disabled' : ''}>${S.fillBusy ? 'Reading the scene…' : '↻ Read the scene now'}</button>` : '';
-    return `<header class="dv-ih"><b>${esc(name)}</b><span id="duet-game-bond">${esc(bond)}</span></header>
+    return `<header class="dv-ih"><b>${esc(name)}</b><span id="duet-game-bond">${relNow.icon} ${esc(relNow.label)}</span></header>
 <div class="dv-ib">
+${relHTML({ rel, open: S.relOpen, esc })}
 <section class="dv-isec"><h4 data-g="◐">Scene ${by('scene')}</h4><textarea id="duet-note-scene" data-note="scene" rows="3" maxlength="200" placeholder="${hint}" aria-label="Scene">${esc(notes.scene || '')}</textarea>${fill}</section>
-<section class="dv-isec"><h4 data-g="💗">Right now</h4><div class="dv-ibox">${field('mood', 'Mood', 40, mood)}${field('bond', 'Bond', 48, stage)}${bars}</div></section>
+<section class="dv-isec"><h4 data-g="💗">Right now</h4><div class="dv-ibox">${field('mood', 'Mood', 40, mood)}${field('bond', 'Vibe', 48, stage)}${bars}</div></section>
 <section class="dv-isec"><h4 data-g="⚑">Quest ${by('quest')}</h4><input id="duet-note-quest" data-note="quest" type="text" maxlength="160" value="${esc(notes.quest || '')}" placeholder="${auto ? 'No quest yet. The AI picks one up from the chat, or write one.' : 'No quest yet. Write one; it stays with this chat.'}" aria-label="Quest for this chat"></section>
 <section class="dv-isec"><h4 data-g="#">Stats</h4><dl class="dv-istage"><dt>Your lines</dt><dd>${mine}</dd><dt>Her lines</dt><dd>${hers}</dd><dt>Tokens</dt><dd>${tokens ? `≈${tokens}` : '–'}</dd></dl></section>
 </div>`;
@@ -691,7 +713,7 @@ async function readScene(auto) {
     }
     const notes = sceneNotes(ctx);
     const open = SCENE_FIELDS.map(([k]) => k).filter((k) => !notes.mine.includes(k));
-    if (!open.length) {
+    if (!open.length && notes.rel?.by === 'you') {
         if (!auto) toast('info', 'You set every field yourself. Empty one and the AI fills it.');
         return;
     }
@@ -699,23 +721,27 @@ async function readScene(auto) {
     const her = activeChar(ctx)?.name || ctx.name2 || 'her';
     const known = SCENE_FIELDS.map(([k]) => notes[k] ? `${k[0].toUpperCase()}${k.slice(1)}: ${notes[k]}` : '').filter(Boolean).join('\n');
     const prompt = `Pause the roleplay. Do not continue the story. Write the stage notes for what is going on right now between ${her} and ${you}, from the conversation so far.${known ? `\nThe notes so far (keep what still holds, change what moved on):\n${known}` : ''}
-Answer with exactly these four lines and nothing else:
+Answer with exactly these five lines and nothing else:
 Scene: where they are and what is happening, one sentence under 20 words
 Mood: ${her}'s mood right now, one or two words
 Quest: what ${you} is after in this scene, under 12 words
-Bond: where ${her} and ${you} stand with each other, two to four words`;
+Bond: where ${her} and ${you} stand with each other, two to four words
+Status: the one that fits best from this list: Strangers, Friends, Close friends, Crushing, Dating, In love, Married, Rivals, Complicated, Exes`;
     const chatId = ctx.chatId;
     S.fillBusy = true;
     S.gameSig = '';
     renderGame();
     try {
-        const got = parseNotes(await quietAnswer(ctx, prompt, 160));
+        const raw = await quietAnswer(ctx, prompt, 180);
+        const got = parseNotes(raw);
+        const guess = statusFromWords((afterThinking(raw).match(/^[\s*_#>-]*status[\s*_]*[:：]\s*(.+)$/im) || [])[1]);
         const now = getCtx();
         if (now.chatId !== chatId) return;   /* she switched chats while the model was reading */
         const n = sceneNotes(now);
         const filled = open.filter((k) => got[k]);
-        if (!filled.length) {
-            if (!auto) toast('warning', 'The AI answered, but not in the four lines the panel reads. Try again.');
+        if (guess) n.rel = { ...(n.rel || {}), guess };
+        if (!filled.length && !guess) {
+            if (!auto) toast('warning', 'The AI answered, but not in the lines the panel reads. Try again.');
             return;
         }
         for (const k of filled) {
@@ -976,8 +1002,11 @@ function renderLog() {
 let spriteToken = 0;
 
 async function renderSprites() {
-    const token = ++spriteToken;
     const ctx = getCtx();
+    /* while she is typing she holds her pose; the new one comes once, with the finished line */
+    const who = activeChar(ctx)?.avatar || '';
+    if (S.busy && !S.quiet && S.figFor === who) return;
+    const token = ++spriteToken;
     const s = prefs();
     const right = activeChar(ctx);
     const leftChar = s.leftAvatar ? charByAvatar(ctx, s.leftAvatar) : null;
@@ -994,11 +1023,15 @@ async function renderSprites() {
     await paintFigure('duet-fig-r', right, {
         fallbackName: right?.name || '',
         fallbackUrl: right ? thumb('avatar', right.avatar) : '',
+        full: right?.avatar ? `/characters/${encodeURIComponent(right.avatar)}` : '',
+        pin: right ? prefs().pins[right.avatar] || '' : '',
         mood: moodIn(mesText(lastThem)),
         expression,
         idle: habitOn(ctx),
         turn: chat.filter((m) => m && !m.is_user && !m.is_system).length,
     }, token);
+    S.figFor = who;
+    place();
 }
 
 /* Her own looping clips: sprite files that pass IDLE_CLIP, plus the ST-folder clips Card Creator wired into companion_stage.media */
@@ -1044,14 +1077,22 @@ async function paintFigure(id, ch, opts, token) {
         const pack = await loadSprites(ch);
         if (token !== spriteToken) return;
         /* on the talk layout a neutral ST expression gives way to her idle clips */
+        const pinned = opts.pin && pack.list.find((s) => String(s.path).split('?')[0] === opts.pin);
+        if (pinned) { url = pinned.path; sprite = true; }
         const label = String(opts.expression?.label || '');
         const expressive = !(opts.idle && (!label || NEUTRAL.includes(label)));
-        if (expressive && opts.expression?.src && pack.folder && opts.expression.src.toLowerCase().includes(`/characters/${pack.folder.toLowerCase()}/`)) {
+        if (!url && expressive && opts.expression?.src && pack.folder && opts.expression.src.toLowerCase().includes(`/characters/${pack.folder.toLowerCase()}/`)) {
             url = opts.expression.src;
             sprite = true;
         }
         if (!url && expressive && label) {
             url = bestSprite(pack.list, label);
+            sprite = !!url;
+        }
+        const tidy = !pinned && featureOn(prefs(), 'cleanpics');
+        if (url && tidy) {
+            url = await tidyPick(url, pack.list);
+            if (token !== spriteToken) return;
             sprite = !!url;
         }
         const clip = !url && opts.idle ? pickIdleClip(idleClips(ch, pack), opts.mood, opts.turn) : '';
@@ -1062,6 +1103,10 @@ async function paintFigure(id, ch, opts, token) {
         }
         if (!url && opts.mood) {
             url = bestSprite(pack.list, opts.mood);
+            if (url && tidy) {
+                url = await tidyPick(url, pack.list);
+                if (token !== spriteToken) return;
+            }
             sprite = !!url;
         }
         if (!url && clip) {
@@ -1076,31 +1121,9 @@ async function paintFigure(id, ch, opts, token) {
             }
         }
     }
-    if (!url) url = opts.fallbackUrl || (ch ? thumb('avatar', ch.avatar) : '');
-    fig.classList.toggle('is-sprite', sprite);
-    fig.classList.toggle('is-idle', idle);
-    fig.classList.toggle('is-empty', !url);
-    fig.innerHTML = '';
-    if (url) {
-        const img = document.createElement('img');
-        img.alt = name;
-        img.src = url;
-        img.addEventListener('error', () => {
-            const fallback = opts.fallbackUrl || '';
-            if (fallback && img.src !== fallback && !img.dataset.fell) {
-                img.dataset.fell = '1';
-                img.src = fallback;
-                fig.classList.remove('is-sprite');
-            } else {
-                fig.classList.add('is-empty');
-                img.remove();
-            }
-        });
-        fig.append(img);
-    }
-    const cap = document.createElement('figcaption');
-    cap.textContent = name;
-    fig.append(cap);
+    const small = opts.fallbackUrl || (ch ? thumb('avatar', ch.avatar) : '');
+    if (!url) url = opts.full || small;
+    showPicture(fig, { url, name, sprite, idle, fallback: small });
 }
 
 /* ---------------- chat actions ---------------- */
@@ -1317,6 +1340,8 @@ async function fillChatList() {
     }
 }
 
+const unnamed = (name) => !String(name || '').trim() || /^\[unnamed persona\]$/i.test(String(name).trim());
+
 function castHTML() {
     const ctx = getCtx();
     const side = S.castSide === 'l' ? 'l' : 'r';
@@ -1326,11 +1351,12 @@ function castHTML() {
     let grid = '';
     if (side === 'l') {
         const map = personaMap(ctx);
-        const personas = Object.entries(map).filter(([key, name]) => !q || String(name).toLowerCase().includes(q) || key.toLowerCase().includes(q));
+        const personas = Object.entries(map).filter(([key, name]) => !q || String(name).toLowerCase().includes(q) || key.toLowerCase().includes(q))
+            .sort((a, b) => Number(unnamed(a[1])) - Number(unnamed(b[1])));   /* the ones with a name first */
         const current = currentPersonaKey(ctx);
         grid = personas.map(([key, name]) => {
             const on = key === current ? ' aria-pressed="true"' : '';
-            return `<button type="button" class="dv-tile" data-act="pick-persona" data-key="${esc(key)}"${on}><img alt="" src="${esc(thumb('persona', key))}"><b>${esc(name)}</b><small>persona</small></button>`;
+            return `<button type="button" class="dv-tile" data-act="pick-persona" data-key="${esc(key)}"${on}><img alt="" src="${esc(thumb('persona', key))}"><b>${esc(unnamed(name) ? 'No name yet' : name)}</b><small>you</small></button>`;
         }).join('') || '<p class="dv-note">No personas yet. Create one below, or make one in SillyTavern\'s persona panel.</p>';
         const stand = prefs().leftAvatar;
         const cards = (ctx.characters || []).filter((ch) => ch && (!q || String(ch.name || '').toLowerCase().includes(q)));
@@ -1341,12 +1367,8 @@ function castHTML() {
             return `<button type="button" class="dv-tile" data-act="pick-left" data-avatar="${esc(ch.avatar)}"${on}><img alt="" src="${esc(thumb('avatar', ch.avatar))}"><b>${esc(ch.name)}</b></button>`;
         }).join('');
     } else {
-        const cards = (ctx.characters || []).filter((ch) => ch && (!q || String(ch.name || '').toLowerCase().includes(q)));
-        const current = activeChar(ctx)?.avatar || '';
-        grid = cards.slice(0, 80).map((ch) => {
-            const on = ch.avatar === current ? ' aria-pressed="true"' : '';
-            return `<button type="button" class="dv-tile" data-act="pick-char" data-avatar="${esc(ch.avatar)}"${on}><img alt="" src="${esc(thumb('avatar', ch.avatar))}"><b>${esc(ch.name)}</b></button>`;
-        }).join('') || '<p class="dv-note">No characters yet. Create or import one below.</p>';
+        grid = castGridHTML({ ctx, prefs: prefs().castFolders, ui: S.cast, q, current: activeChar(ctx)?.avatar || '', esc, thumb });
+        if (!(ctx.characters || []).length) grid = '<p class="dv-note">No characters yet. Create or import one below.</p>';
         if (ctx.groupId) grid = `<p class="dv-note">This is a group chat. Choosing a character opens their one-on-one chat. The stage currently shows the last speaker.</p>${grid}`;
     }
     return `<div class="dv-seg">
@@ -1354,7 +1376,8 @@ function castHTML() {
       <button type="button" data-act="cast-side" data-side="r"${themOn}>Them · right</button>
     </div>
     <input id="duet-cast-q" type="search" placeholder="Search" value="${esc(S.castQ)}" aria-label="Search the cast">
-    <div class="dv-grid">${grid}</div>
+    ${side === 'l' ? `<div class="dv-grid">${grid}</div>` : `<div class="dv-castwrap">${grid}</div>`}
+    <details class="dv-more"${S.cast.addOpen ? ' open' : ''} id="duet-cast-add"><summary>➕ Make or import someone</summary>
     <form class="dv-create" data-act-form="create-char">
       <input id="duet-new-name" type="text" placeholder="New character name" aria-label="New character name">
       <button type="button" class="primary" data-act="create-char">Create character</button>
@@ -1365,7 +1388,7 @@ function castHTML() {
     </form>
     <label class="dv-file">Import a card (PNG or JSON)
       <input id="duet-import" type="file" accept=".png,.json,.yaml,.yml,.charx,.byaf,image/png,application/json">
-    </label>`;
+    </label></details>`;
 }
 
 function cardHTML() {
@@ -1407,22 +1430,26 @@ function libraryHTML() {
         const who = Array.isArray(item.chars) && item.chars.length ? ` · ${item.chars.join(', ')}` : '';
         return `<p class="dv-note">${esc(item.label || item.name)}${esc(who)}</p>`;
     }).join('');
-    return `<p class="dv-note">${ch ? `Sprites for ${esc(ch.name)}.` : 'Pick a character to file pictures on them.'} Files are stored as you upload them. The tiles use object-fit: contain, so the picture keeps its own shape.</p>
-<div id="duet-lib" class="dv-grid"><p class="dv-note">${ch ? 'Loading sprites…' : 'No character selected yet.'}</p></div>
+    return `<div id="duet-lib"><p class="dv-note">${ch ? `Getting ${esc(ch.name)}'s pictures…` : 'No character selected yet.'}</p></div>
+<details class="dv-more"><summary>➕ Add pictures</summary>
+<p class="dv-note">${ch ? `They go to ${esc(ch.name)}, just as you upload them.` : 'Pick a character to file pictures on them.'}</p>
 <label class="dv-file">Add pictures, original size
   <input id="duet-sprite-files" type="file" accept="image/*" multiple>
 </label>
 <label class="dv-file">One picture
   <input id="duet-sprite-file" type="file" accept="image/*">
 </label>
-<input id="duet-sprite-label" type="text" placeholder="Label for the one picture, e.g. happy" aria-label="Sprite label">
+<input id="duet-sprite-label" type="text" placeholder="Feeling for the one picture, e.g. happy" aria-label="Sprite label">
 <button type="button" data-act="upload-sprite">Add the one picture</button>
+</details>
+<details class="dv-more"><summary>📥 Import cards and names</summary>
 <label class="dv-file">Import cards (PNG or JSON)
   <input id="duet-import-cards" type="file" accept=".png,.json,.yaml,.yml,.charx,.byaf,image/png,application/json" multiple>
 </label>
 <button type="button" data-act="import-catalog">Import cast names from the Claude library</button>
 <p class="dv-note">${names.length} cast names in the Claude index (${esc(names.join(', '))}). ${pending.length} picture names, and no image files in that index. Pictures come from this upload or from Drive, unchanged.</p>
-${preview}${pending.length > 8 ? `<p class="dv-note">And ${pending.length - 8} more names.</p>` : ''}`;
+${preview}${pending.length > 8 ? `<p class="dv-note">And ${pending.length - 8} more names.</p>` : ''}
+</details>`;
 }
 
 async function fillLibrary() {
@@ -1438,7 +1465,17 @@ async function fillLibrary() {
         host.innerHTML = '<p class="dv-note">No expression sprites yet. Add one, or drop images in her sprites folder in SillyTavern.</p>';
         return;
     }
-    host.innerHTML = pack.list.map((s) => `<figure class="dv-tile static"><img alt="" src="${esc(s.path)}"><b>${esc(s.label)}</b><button type="button" data-act="delete-sprite" data-label="${esc(s.label)}" data-file="${esc(fileBase(s.path))}">Delete</button></figure>`).join('');
+    host.innerHTML = shelfHTML({ list: pack.list, filter: S.lib.filter, pin: prefs().pins[ch.avatar] || '', editing: S.lib.edit, esc, base: fileBase });
+}
+
+function wear(path) {
+    const ch = activeChar(getCtx());
+    if (!ch) return;
+    if (path) prefs().pins[ch.avatar] = path;
+    else delete prefs().pins[ch.avatar];
+    savePrefs();
+    fillLibrary().catch(() => {});
+    renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
 }
 
 function sublHTML() {
@@ -1504,6 +1541,7 @@ ${featuresSettingsHTML()}
       </select>
     </label>
 <label class="check"><input id="duet-set-column" type="checkbox" ${s.stowed ? '' : 'checked'}> Show the SillyTavern chat column</label>
+<label class="check"><input id="duet-set-turns" type="checkbox" ${s.standTurns === false ? '' : 'checked'}> She turns around when a menu opens</label>
 <label class="check"><input id="duet-set-sugauto" type="checkbox" ${s.sugAuto ? 'checked' : ''}> Suggest three replies after every line she says</label>
 <p class="dv-note">Off, the ✨ button under the box asks for them when you want them. On, each of her lines costs one extra short call to your AI connection. The list beside Reroll sets their style.</p>
 <p class="dv-note">Ctrl+wheel over the column, or over the stage log, scales message text. Drag the column edge to resize it. Stow still tucks it away.</p>
@@ -1522,7 +1560,8 @@ function experimentalHTML() {
 }
 
 function updatesHTML() {
-    return `<p class="dv-note"><b>0.5.0</b> — The game panel follows the chat. After each of her replies, one quiet ask to the AI SillyTavern is connected to fills in the scene, her mood, your quest and where you two stand. Type in any of them and it stays yours; empty it and the AI takes it back. ↻ Read the scene now asks straight away. The placeholder level is gone. Settings → Scene notes by AI switches the asking off.</p>
+    return `<p class="dv-note"><b>0.7.0</b> — She keeps one steady picture that fades when her mood changes, skips pictures with a square behind them, and steps aside when a menu opens. Drag her anywhere; the little bar under her flips, sizes and resets. The Library is colored by feeling, and a tap makes her wear a picture. Cast has folders: drag one character onto another. You two: tap to set where you stand, or let it guess.</p>
+<p class="dv-note"><b>0.5.0</b> — The game panel follows the chat. After each of her replies, one quiet ask to the AI SillyTavern is connected to fills in the scene, her mood, your quest and where you two stand. Type in any of them and it stays yours; empty it and the AI takes it back. ↻ Read the scene now asks straight away. The placeholder level is gone. Settings → Scene notes by AI switches the asking off.</p>
 <p class="dv-note"><b>0.4.0</b> — The talk layout, on whenever someone is on stage: she has the right panel with her idle clips and the conversation, and your game panel sits on the left (level, Card Creator's Right now bars, a quest for this chat, stats). Settings → Talk layout switches it off.</p>
 <p class="dv-note"><b>0.3.3</b> — ✨ suggestions and the inner voice now work on models that always think first (GLM): if the short ask comes back empty, it asks once more with room to think, then remembers for that connection.</p>
 <p class="dv-note"><b>0.3.2</b> — With a thinking model (Qwen 3, GLM), ✨ suggestions and the inner voice now use only the answer, never the model's scratch notes.</p>
@@ -1772,6 +1811,28 @@ function saveMemory() {
     toast('success', 'Memory saved in this chat.');
 }
 
+/* only a status you picked reaches her prompt, never a guess */
+function applyRel() {
+    const ctx = getCtx();
+    if (typeof ctx.setExtensionPrompt !== 'function') return;
+    const her = activeChar(ctx)?.name || ctx.name2 || 'She';
+    const on = habitOn(ctx) && ctx.chatMetadata;
+    ctx.setExtensionPrompt('st-duet-stage-rel', on ? relPrompt(ctx.chatMetadata.duet_scene, her, personaName(ctx)) : '', 0, 0, false, 0);
+}
+
+function setRel(id) {
+    const ctx = getCtx();
+    if (!ctx.chatMetadata) { toast('info', 'Open a chat first.'); return; }
+    const n = sceneNotes(ctx);
+    const guess = n.rel?.guess;
+    n.rel = id ? { id, by: 'you', ...(guess ? { guess } : {}) } : (guess ? { guess } : {});
+    S.relOpen = false;
+    ctx.saveMetadata?.();
+    applyRel();
+    S.gameSig = '';
+    renderGame();
+}
+
 function applyMemory() {
     const ctx = getCtx();
     if (typeof ctx.setExtensionPrompt !== 'function') return;
@@ -1868,6 +1929,7 @@ async function postSprite(file, folder, label) {
     fd.set('spriteName', label);
     const res = await fetch('/api/sprites/upload', { method: 'POST', headers: formHeaders(), body: fd });
     if (!res.ok) throw new Error('upload');
+    spriteLists.clear();
     return original.size;
 }
 
@@ -1907,6 +1969,7 @@ async function deleteSprite(label, spriteName) {
         toast('error', 'Could not delete that sprite.');
         return;
     }
+    spriteLists.clear();
     fillLibrary().catch(() => {});
     scheduleRender();
 }
@@ -2473,10 +2536,127 @@ const actions = {
     },
     'drive-save': () => driveSave(),
     'drive-load': () => driveLoad(),
-    'delete-sprite': (el) => deleteSprite(el.dataset.label || '', el.dataset.file || ''),
+    'delete-sprite': (el) => {
+        /* two taps, because a deleted picture is gone for good */
+        if (S.lib.sure !== el.dataset.file) {
+            document.querySelectorAll('.dv-del.is-sure').forEach((b) => { b.classList.remove('is-sure'); b.textContent = 'Delete'; });
+            S.lib.sure = el.dataset.file || '';
+            el.classList.add('is-sure');
+            el.textContent = 'Gone for good?';
+            return undefined;
+        }
+        S.lib.sure = '';
+        return deleteSprite(el.dataset.label || '', el.dataset.file || '');
+    },
+    'lib-filter': (el) => { S.lib.filter = el.dataset.feel || 'all'; return fillLibrary(); },
+    'lib-edit': () => { S.lib.edit = !S.lib.edit; S.lib.sure = ''; return fillLibrary(); },
+    'lib-wear': (el) => { if (!S.lib.edit) wear(el.dataset.path || ''); },
+    'lib-follow': () => wear(''),
+    'rel-open': () => { S.relOpen = !S.relOpen; S.gameSig = ''; renderGame(); },
+    'rel-pick': (el) => setRel(el.dataset.rel || ''),
+    'rel-auto': () => setRel(''),
+    'cast-picking': () => { S.cast.picking = !S.cast.picking; S.cast.picked.clear(); redrawCast(); },
+    'cast-tick': (el) => {
+        const a = el.dataset.avatar || '';
+        if (S.cast.picked.has(a)) S.cast.picked.delete(a); else S.cast.picked.add(a);
+        redrawCast();
+    },
+    'cast-sort': () => { const f = prefs().castFolders; f.sort = f.sort === 'name' ? 'recent' : 'name'; savePrefs(); redrawCast(); },
+    'folder-make': () => newFolder([...S.cast.picked]),
+    'folder-idea': (el) => {
+        const idea = tidyIdeas(getCtx(), prefs().castFolders).find((g) => g.name === el.dataset.name);
+        if (idea) newFolder(idea.avatars, idea.name);
+    },
+    'folder-open': (el) => { S.cast.open = el.dataset.id || ''; S.cast.sure = false; redrawCast(); },
+    'folder-close': () => { S.cast.open = ''; S.cast.sure = false; redrawCast(); },
+    'folder-color': (el) => { const t = openTag(); if (t) { t.color = el.dataset.color; saveFolders(); } },
+    'folder-cover': (el) => { prefs().castFolders.covers[S.cast.open] = el.dataset.avatar; saveFolders(); },
+    'folder-out': (el) => { takeOut(getCtx(), prefs().castFolders, el.dataset.avatar, S.cast.open); saveFolders(); },
+    'folder-unfold': () => {
+        if (!S.cast.sure) { S.cast.sure = true; redrawCast(); return; }
+        unfold(getCtx(), prefs().castFolders, S.cast.open);
+        S.cast.open = '';
+        S.cast.sure = false;
+        saveFolders();
+    },
     'new-chat': () => newChat(),
     'open-chat': (el) => openChat(el.dataset.file || ''),
 };
+
+/* ---------------- cast folders ---------------- */
+
+function redrawCast() {
+    if (S.drawer !== 'cast') return;
+    const body = document.querySelector('#duet-drawer');
+    const top = body ? body.scrollTop : 0;
+    S.drawerDirty = true;
+    renderDrawer();
+    if (body) body.scrollTop = top;
+}
+
+const openTag = () => tagsOf(getCtx()).find((t) => t.id === S.cast.open);
+
+/* the folders are SillyTavern's tags, so they are saved with its settings and its own list is redrawn */
+function saveFolders() {
+    getCtx().saveSettingsDebounced?.();
+    redrawCast();
+    import('../../../../script.js').then((m) => m.printCharactersDebounced?.()).catch(() => { /* its list catches up on the next refresh */ });
+}
+
+function newFolder(avatars, name) {
+    const tag = makeFolder(getCtx(), prefs().castFolders, avatars, name);
+    if (!tag) return;
+    S.cast.picking = false;
+    S.cast.picked.clear();
+    S.cast.open = tag.id;
+    saveFolders();
+    const box = document.getElementById('duet-folder-name');
+    box?.focus();
+    box?.select();
+}
+
+function castTarget(node) {
+    const el = node?.closest?.('[data-folder], [data-cast], [data-drop]');
+    if (!el || !el.closest('.dv-castwrap')) return null;
+    if (el.dataset.cast && (el.dataset.cast === S.cast.drag || S.cast.open)) return null;
+    return el;
+}
+
+function bindCastDrag(drawer) {
+    const clear = () => drawer.querySelectorAll('.is-over').forEach((n) => n.classList.remove('is-over'));
+    drawer.addEventListener('dragstart', (ev) => {
+        const el = ev.target.closest?.('[data-cast]');
+        if (!el) return;
+        S.cast.drag = el.dataset.cast;
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', el.dataset.cast);
+        el.classList.add('is-lifted');
+    });
+    drawer.addEventListener('dragover', (ev) => {
+        if (!S.cast.drag) return;
+        const el = castTarget(ev.target);
+        clear();
+        if (!el) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        el.classList.add('is-over');
+    });
+    drawer.addEventListener('drop', (ev) => {
+        if (!S.cast.drag) return;
+        ev.preventDefault();
+        ev.stopPropagation();   /* SillyTavern treats a drop on the page as a file import */
+        const el = castTarget(ev.target);
+        const who = S.cast.drag;
+        S.cast.drag = '';
+        clear();
+        if (!el) return;
+        if (el.dataset.folder) { putIn(getCtx(), who, el.dataset.folder); saveFolders(); }
+        else if (el.dataset.drop) { takeOut(getCtx(), prefs().castFolders, who, S.cast.open); saveFolders(); }
+        else newFolder([el.dataset.cast, who]);
+    });
+    drawer.addEventListener('dragend', () => { S.cast.drag = ''; clear(); drawer.querySelectorAll('.is-lifted').forEach((n) => n.classList.remove('is-lifted')); });
+    drawer.addEventListener('toggle', (ev) => { if (ev.target.id === 'duet-cast-add') S.cast.addOpen = ev.target.open; }, true);
+}
 
 function onClick(ev) {
     const el = ev.target.closest('[data-act]');
@@ -2496,6 +2676,10 @@ function onChange(ev) {
         renderChrome();
     } else if (ev.target?.dataset?.note && ev.target.closest('#duet-game')) {
         saveNote(ev.target.dataset.note, ev.target.value);
+    } else if (id === 'duet-folder-name') {
+        const t = openTag();
+        const name = ev.target.value.trim();
+        if (t && name) { t.name = name; saveFolders(); }
     } else if (id === 'duet-set-column') {
         showColumn(!!ev.target.checked);
     } else if (id === 'duet-sug-type') {
@@ -2505,6 +2689,10 @@ function onChange(ev) {
     } else if (id === 'duet-set-sugauto') {
         prefs().sugAuto = !!ev.target.checked;
         savePrefs();
+    } else if (id === 'duet-set-turns') {
+        prefs().standTurns = !!ev.target.checked;
+        savePrefs();
+        place(true);
     } else if (id === 'duet-set-dock2') {
         hooks.setDock(ev.target.value);
     } else if (id === 'duet-import') {
@@ -2659,7 +2847,9 @@ function onStageEvent(key, args) {
     if (key === 'CHAT_CHANGED' || key === 'CHAT_LOADED') {
         S.showAll = false;
         S.logSig = '';
+        S.relOpen = false;
         applyMemory();
+        applyRel();
     }
     scheduleRender();
 }
@@ -2711,6 +2901,7 @@ export function bootVn(api) {
     registerMenu();
     bindEvents();
     applyMemory();
+    applyRel();
     renderChrome();
     renderLog();
     renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
@@ -2721,7 +2912,19 @@ export function bootVn(api) {
         if (S.drawer === 'chats') fillChatList();
         if (S.drawer === 'library') fillLibrary().catch((e) => console.warn('[st-duet-stage] library', e));
     });
-    if (drawer) obs.observe(drawer, { childList: true });
+    if (drawer) { obs.observe(drawer, { childList: true }); bindCastDrag(drawer); }
+    bootStand({
+        prefs,
+        save: savePrefs,
+        on: () => featureOn(prefs(), 'stepaside') && habitOn(getCtx()) && document.body.classList.contains('st-duet-vn'),
+        turns: () => prefs().standTurns !== false,
+    });
+    /* SillyTavern settles on her expression a moment after the line lands. Follow it then, not at the next click */
+    const holder = document.getElementById('expression-holder');
+    if (holder) new MutationObserver(() => {
+        clearTimeout(S.faceTimer);
+        S.faceTimer = setTimeout(() => renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e)), 180);
+    }).observe(holder, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
     hooks.applyLayout();
     applyFeatureChrome();
 }

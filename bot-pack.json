@@ -48,8 +48,8 @@
   },
   "checks": {
     "where": "SillyTavern-Duet-Stage",
-    "unit": "node --test test/duet-hub.test.mjs",
-    "browser": "node test/standin/smoke.js",
+    "unit": "node --test test/duet-hub.test.mjs test/comfort.test.mjs",
+    "browser": "node test/standin/smoke.js && node test/standin/comfort.js",
     "browser_needs": "Node 20 or newer and Playwright with Chromium.",
     "what_the_browser_check_is": "A stand-in SillyTavern page (test/standin/host.html) with a mock SillyTavern.getContext(). It boots the extension in a real browser and checks send, suggestions, switches, the link, the drawers and three screen sizes. It is not a SillyTavern install: it says nothing about SillyTavern's own styles or a real model.",
     "for_a_new_feature": "Add a query flag to host.html and a check to smoke.js. ?think=1, ?glm=1 and ?offline=1 are examples."
