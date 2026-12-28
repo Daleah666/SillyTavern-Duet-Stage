@@ -1629,7 +1629,9 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
 /* ---------- 0.7.2: windows that close, a chat that scrolls, you on your side ---------- */
 
 /* the lines used to be pushed down with justify-content: flex-end, and a browser cannot scroll to what that pushes out at the top */
-#duet-log { overscroll-behavior: contain; }
+#duet-log { overscroll-behavior: contain; overflow-x: hidden; }
+/* a model sometimes runs hundreds of letters together; wrap them instead of stretching the chat */
+.dv-turn .body, .dv-turn .body * { overflow-wrap: anywhere; min-width: 0; }
 #duet-log > :first-child { margin-top: auto; }
 #duet-log > * { flex: none; }
 #duet-vn .dv-down { position: absolute; z-index: 7; left: calc(var(--gw, 0px) + max(28px, calc(var(--sw, 100%) * 0.04)) + 12px); bottom: calc(var(--duet-comp-h, 150px) + 74px); padding: 7px 16px; border: 1px solid color-mix(in srgb, var(--rc) 55%, var(--edge2)); border-radius: 999px; background: var(--box2); box-shadow: 0 0 18px -6px var(--rc); font-weight: 600; }
@@ -1637,6 +1639,8 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
 #duet-scene.is-you .dv-down { left: calc(var(--gw) + var(--you-w) + 56px) !important; }
 
 /* Card Creator's side docks set display: flex on themselves, which beats the hidden attribute their ✕ sets */
+/* the Card creator tab also forces display: flex on the side panel after it was closed */
+body.st-duet-vn #duet-side-panel#duet-side-panel:not(.open) { display: none !important; }
 .stcc-dock[hidden], body.duet-dock-waits #stcc-dock-right { display: none !important; }
 #duet-vn .dv-drawer-head { position: sticky; z-index: 5; top: -12px; margin: -12px -12px 0; padding: 12px; background: rgba(15, 17, 24, 0.97); border-radius: 18px 18px 0 0; }
 #duet-vn .dv-drawer-head button { width: 38px; height: 38px; margin-left: auto; flex: none; }

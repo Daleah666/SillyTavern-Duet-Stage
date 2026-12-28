@@ -86,6 +86,7 @@ const S = {
     lib: { filter: 'all', edit: false, sure: '' },
     logShow: 120,
     logEnd: true,
+    stick: true,
     pop: { kind: '', bgs: null, idles: null },
 };
 
@@ -1128,12 +1129,17 @@ function renderLog() {
     if (!log) return;
     const html = logHTML();
     if (html === S.logSig) return;
-    const nearBottom = S.logEnd || log.scrollHeight - log.scrollTop - log.clientHeight < 120;
-    S.logEnd = false;
+    if (S.logEnd) { S.logEnd = false; S.stick = true; }
     S.logSig = html;
     log.innerHTML = html;
-    if (nearBottom) log.scrollTop = log.scrollHeight;
+    keepDown();
     logEdge();
+}
+
+/* while you are at the newest line, the chat stays there when pictures, fonts or panels change its size */
+function keepDown() {
+    const log = document.getElementById('duet-log');
+    if (log && S.stick && log.scrollHeight - log.scrollTop - log.clientHeight > 1) log.scrollTop = log.scrollHeight;
 }
 
 /* reading back: another 80 lines above, with the line you were on staying put */
@@ -1142,6 +1148,7 @@ function olderLines() {
     const total = (getCtx().chat || []).length;
     if (!log || total <= Math.max(120, S.logShow)) return;
     const fromEnd = log.scrollHeight - log.scrollTop;
+    S.stick = false;
     S.logShow = Math.max(120, S.logShow) + 80;
     S.logSig = '';
     renderLog();
@@ -2651,7 +2658,7 @@ const actions = {
     mic: () => toggleMic(),
     muse: () => museSay(),
     earlier: () => olderLines(),
-    'log-down': () => { const log = document.getElementById('duet-log'); if (log) log.scrollTop = log.scrollHeight; },
+    'log-down': () => { const log = document.getElementById('duet-log'); if (log) { S.stick = true; keepDown(); } },
     'swipe-left': () => swipe('left'),
     'swipe-right': () => swipe('right'),
     'cast-side': (el) => { S.castSide = el.dataset.side === 'l' ? 'l' : 'r'; S.drawerDirty = true; renderDrawer(); },
@@ -2947,7 +2954,17 @@ function bindEvents() {
         if (S.drawer) { closeDrawer(); return true; }
         return false;
     });
+    document.getElementById('duet-log')?.addEventListener('load', keepDown, true);
+    document.fonts?.ready?.then(keepDown);
+    window.addEventListener('resize', () => requestAnimationFrame(keepDown));
+    setInterval(() => { if (!document.hidden) keepDown(); }, 450);
+    /* only your own hand lets go of the newest line, not a panel that changes the chat's size */
+    let touched = 0;
+    for (const kind of ['wheel', 'pointerdown', 'touchmove', 'keydown']) document.getElementById('duet-log')?.addEventListener(kind, () => { touched = Date.now(); }, { passive: true });
     document.getElementById('duet-log')?.addEventListener('scroll', (ev) => {
+        const atEnd = ev.target.scrollHeight - ev.target.scrollTop - ev.target.clientHeight < 120;
+        if (atEnd) S.stick = true;
+        else if (Date.now() - touched < 2000) S.stick = false;
         if (ev.target.scrollTop < 60 && ev.target.scrollHeight > ev.target.clientHeight + 60) olderLines();
         logEdge();
     }, { passive: true });

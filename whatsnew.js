@@ -1,5 +1,6 @@
 /* What's new: newest first, a few plain lines each. Add a block here with every version Del will notice. */
 export const NEWS = [
+    { v: '0.7.3', day: 'Dec 27, 2026', title: 'Card creator closes too', lines: ['❌ The Card creator window closes with ✕ or Esc', '📜 The chat opens at the newest line, and very long words wrap'] },
     { v: '0.7.2', day: 'Dec 27, 2026', title: 'Windows close, chat scrolls', lines: ['❌ Every ✕ works again, and Esc closes the top window', '📜 You can scroll up through the whole chat', '🧍 Your own character stands on your side', '✨ This What\'s new list'] },
     { v: '0.7.1', day: 'Dec 27, 2026', title: 'New chat box', lines: ['🖌️ Her pictures, background, voice, look, idle pose', '📏 Short chat, tuck away, info panel, token meter', '💗 Duet Staging\'s glass and pink glow'] },
     { v: '0.7.0', day: 'Dec 27, 2026', title: 'She moves', lines: ['🚶 She steps aside for menus; drag, flip and resize her', '🖼️ One steady picture, no more jumping', '📁 Cast folders with colors and covers', '💞 You two: tap a status or let it guess', '🎨 Library sorted by feeling'] },
