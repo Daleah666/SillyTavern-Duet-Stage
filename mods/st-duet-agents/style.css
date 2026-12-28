@@ -1,0 +1,67 @@
+#duet-agents-chip {
+    position: fixed; z-index: 9990; max-width: min(420px, 90vw); padding: 5px 14px; pointer-events: none;
+    border-radius: 999px; border: 1px solid #ff8ccf; background: rgba(48, 12, 36, .95); color: #ffe3f4;
+    font-size: .9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    box-shadow: 0 0 14px rgba(255, 105, 180, .45); animation: duet-agents-pulse 1.4s ease-in-out infinite;
+}
+@keyframes duet-agents-pulse { 50% { box-shadow: 0 0 22px rgba(255, 105, 180, .85); } }
+@media (prefers-reduced-motion: reduce) { #duet-agents-chip { animation: none; } }
+.duet-agents-badge { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 2px; }
+.duet-agents-badge span { padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255, 140, 207, .5); background: rgba(255, 105, 180, .12); font-size: .8em; overflow-wrap: anywhere; }
+#duet_agents_panel h4 { margin: 10px 0 4px; }
+.duet-agents-answer p { white-space: pre-wrap; text-align: left; }
+
+/* ---- memory: badges in the chat ---- */
+.duet-agents-badge .dm-change { display: inline-flex; align-items: center; gap: 8px; }
+.duet-agents-badge .dm-change > span { padding: 0; border: 0; background: none; font-size: 1em; }
+.duet-agents-badge .dm-change .dm-undo { appearance: none; flex: none; width: auto; min-width: 0; min-height: 0; margin: 0; border: 0; background: none; box-shadow: none; white-space: nowrap; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 2px 4px; opacity: .85; }
+.dm-change .dm-undo:hover, .dm-change .dm-undo:focus-visible { opacity: 1; }
+.dm-change.undone > span { text-decoration: line-through; opacity: .6; }
+
+/* ---- memory: the list, in any window ---- */
+duet-memory { --dm-pink: #ff8ccf; --dm-line: rgba(255, 140, 207, .28); --dm-soft: rgba(255, 105, 180, .1); display: block; text-align: left; color: #ffeaf6; font-size: 15px; line-height: 1.4; }
+duet-memory *, #duet-memory-window * { box-sizing: border-box; }
+duet-memory p, duet-memory ul, duet-memory h4 { margin: 0; padding: 0; }
+duet-memory ul { list-style: none; display: grid; gap: 6px; margin: 6px 0 4px; }
+duet-memory h4 { margin-top: 16px; font-size: 1em; font-weight: 700; color: #ffc4e6; }
+duet-memory .dm-hint, duet-memory .dm-text small { color: #d9aec8; font-size: .85em; }
+duet-memory li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--dm-line); background: var(--dm-soft); }
+duet-memory li.pinned { border-color: var(--dm-pink); }
+duet-memory li.editing { display: block; }
+duet-memory li.dm-empty { border-style: dashed; background: none; color: #d9aec8; }
+duet-memory .dm-kind { font-size: 1.15em; }
+duet-memory .dm-text { flex: 1 1 200px; min-width: 0; }
+duet-memory .dm-text p { overflow-wrap: anywhere; }
+duet-memory .dm-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+duet-memory button, #duet-memory-window > :is(header, nav) button { appearance: none; margin: 0; min-height: 34px; min-width: 34px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--dm-line, rgba(255, 140, 207, .28)); background: transparent; color: inherit; font: inherit; line-height: 1.2; cursor: pointer; }
+duet-memory button:hover, #duet-memory-window > :is(header, nav) button:hover { background: rgba(255, 105, 180, .22); }
+duet-memory :is(button, input, textarea, summary):focus-visible, #duet-memory-window :is(button, select):focus-visible { outline: 2px solid #ffd1ec; outline-offset: 2px; }
+duet-memory button.dm-main, #duet-memory-window > .dm-tabs button.on { background: #ff6fbf; border-color: #ff6fbf; color: #2c0620; font-weight: 700; }
+duet-memory button:disabled { opacity: .35; cursor: default; }
+duet-memory .dm-do button.on { background: rgba(255, 105, 180, .35); border-color: var(--dm-pink); }
+duet-memory .dm-layers { display: flex; border: 1px solid var(--dm-line); border-radius: 10px; overflow: hidden; }
+duet-memory .dm-layers button { border: 0; border-radius: 0; opacity: .5; filter: grayscale(.8); }
+duet-memory .dm-layers button.on { opacity: 1; filter: none; background: rgba(255, 105, 180, .35); }
+duet-memory .dm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+duet-memory .dm-on { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
+duet-memory .dm-on input { width: 18px; height: 18px; margin: 0; }
+duet-memory input[type=search] { flex: 1 1 140px; height: 34px; }
+duet-memory input[type=search], duet-memory textarea { margin: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--dm-line); background: rgba(0, 0, 0, .28); color: inherit; font: inherit; }
+duet-memory textarea { width: 100%; display: block; resize: vertical; margin-bottom: 6px; }
+duet-memory ::placeholder { color: #c79ab5; opacity: 1; }
+duet-memory .dm-talk { margin-top: 12px; }
+duet-memory .dm-answer { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 105, 180, .18); display: grid; gap: 6px; }
+duet-memory .dm-answer .dm-change { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+duet-memory .dm-off { margin-top: 8px; color: #ffd98a; }
+duet-memory .dm-left { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--dm-pink); color: #f3cfe3; font-size: .92em; }
+duet-memory details { margin-top: 14px; }
+duet-memory summary { cursor: pointer; color: #ffc4e6; font-weight: 700; padding: 4px 0; }
+duet-memory .dm-key { margin-top: 12px; }
+duet-memory .dm-older { margin-top: 14px; width: 100%; }
+
+#duet-memory-window { width: min(680px, 94vw); max-height: 88dvh; padding: 0 20px 20px; border-radius: 20px; border: 1px solid #ff8ccf; background: #2a0c20; color: #ffeaf6; overflow: auto; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
+#duet-memory-window::backdrop { background: rgba(20, 4, 14, .6); }
+#duet-memory-window header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; background: #2a0c20; }
+#duet-memory-window h2 { margin: 0; font-size: 1.25em; }
+#duet-memory-window .dm-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+#duet-memory-window select { height: 34px; max-width: 200px; margin: 0; padding: 0 8px; border-radius: 10px; border: 1px solid rgba(255, 140, 207, .28); background: #3a142d; color: inherit; font: inherit; }
