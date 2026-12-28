@@ -1,0 +1,12 @@
+{
+    "display_name": "Duet Coder (coding helper + model info)",
+    "loading_order": 245,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Companion Project",
+    "version": "1.0.1",
+    "auto_update": false,
+    "minimum_client_version": "1.19.0"
+}

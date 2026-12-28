@@ -1,0 +1,1 @@
+{ "name": "duet-coder-engine", "version": "1.0.0", "private": true, "description": "OpenCode, pinned to the version this was tested with.", "dependencies": { "opencode-ai": "1.19.6" } }

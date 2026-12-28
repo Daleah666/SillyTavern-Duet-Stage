@@ -1,11 +1,11 @@
 /**
- * Memory and Photo Booth ride along in this folder (mods/), so the refresh that updates
+ * Memory, Photo Booth and Coder ride along in this folder (mods/), so the refresh that updates
  * Duet Stage updates them too. autoupdate.js does the updating. This file only starts them.
  *
  * - A copy that was put in by hand (its own folder in SillyTavern) is switched off, never deleted,
  *   so nothing runs twice. If the new one cannot start, the old one is switched back on.
- * - Photo Booth also has a helper that runs inside SillyTavern's server (mods/helpers/).
- *   A small signpost in SillyTavern\plugins points at it (see mods/README.md). Until the helper is
+ * - Photo Booth and Coder also have a helper that runs inside SillyTavern's server (mods/helpers/).
+ *   Small signposts in SillyTavern\plugins point at them (see mods/README.md). Until a helper is
  *   new enough, its page half waits and a copy put in by hand keeps working.
  */
 import { featureOn } from './features.js';
@@ -13,6 +13,7 @@ import { featureOn } from './features.js';
 const MODS = [
     { id: 'st-duet-agents', name: 'Memory', feature: 'modmemory', interceptor: 'duetAgentsInterceptor' },
     { id: 'st-duet-photo-booth', name: 'Photo Booth', feature: 'modbooth', helper: { url: '/api/plugins/duet-photo-booth/hello', method: 'POST', needs: '1.2.0' } },
+    { id: 'st-duet-coder', name: 'Coder', feature: 'modcoder', helper: { url: '/api/plugins/duet-coder/status', method: 'GET', needs: '1.0.1' } },
 ];
 const TAG = '[Duet Stage mods]';
 const ctx = () => SillyTavern.getContext();
