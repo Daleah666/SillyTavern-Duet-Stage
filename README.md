@@ -83,6 +83,10 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 - **You on stage** (switch). Your character stands between the info panel and the chat when the window has room for all three, otherwise you are a card in the info panel.
 - **What's new** (`whatsnew.js`). Add a block on top with every version; a unit test checks it matches the manifest.
 
+## Her idle loop (0.9.0)
+
+Between messages she plays her own moving clips (gif, webp, apng), one after another, and never the same one twice in a row. Her line's expression, or a tap on her, takes over for a moment and then she returns to the loop. The timing follows Duet Staging's idle rotation. After a sad or angry line she keeps to her calm clips. Characters without moving clips keep their stills with a soft movement. A clip that has been moved away is skipped. No file is changed. Everything is under Idle pose in the chat box tools, and Calm holds one still pose.
+
 ## She types live, and the mechanics stay hidden (0.8.0)
 
 - **Live typing** (`livetype.js`). A show over the text that is already there or still streaming: no extra model calls, the saved message is never touched. For the first 240 letters she types at her own pace with at most three slips (a phrase she deletes, a typo she fixes); the rest flows. Her style (shy, bratty, bubbly, cool, easygoing) is read from words in her card, or picked under ✦ Look. The emoji under a line is worked out from the line and her mood, so it is always the same one, and it is display only. A tap, Stop, a hidden tab or a chat change shows the whole line at once; it is off under reduced motion.

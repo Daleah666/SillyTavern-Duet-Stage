@@ -6,6 +6,7 @@ import { foldersOf, folderPrefs, hex, makeFolder, takeOut, tidyIdeas, unfold } f
 import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js';
 import { plainTopic, softenPrompt } from '../backstage.js';
 import { dice, emojiFor, styleFor, typoOf } from '../livetype.js';
+import { dwell, loopPrefs, makeIdle, mixFor, nextClip } from '../idle.js';
 import { planYou } from '../stand.js';
 import { planRoom } from '../windows.js';
 import { NEWS } from '../whatsnew.js';
@@ -160,4 +161,41 @@ test('her card decides how she types; the emoji for a line is always the same on
     const r = dice('x');
     for (const w of ['breakfast', 'today', 'little']) { const t = typoOf(w, r); assert.ok(t && t !== w && t[0] === w[0]); }
     assert.equal(typoOf('it', r), '');
+});
+
+test('her loop: every moving clip, never the same one twice in a row, calm ones after a heavy line', () => {
+    const clips = ['/c/neutral-a-idle.gif', '/c/neutral-b-idle.webp?t=1', '/c/joy-happy-breath.gif', '/c/desire-flirty-cycle.gif', '/c/joy-wave.png'];
+    const moodOf = (p) => (/neutral/.test(p) ? 'neutral' : /joy/.test(p) ? 'happy' : 'flirty');
+    const mix = mixFor(clips, { feeling: 'happy', moodOf, out: ['/c/desire-flirty-cycle.gif'] });
+    assert.deepEqual([...new Set(mix)].sort(), [clips[2], clips[0], clips[1]].sort());
+    assert.ok(mixFor(clips, { feeling: 'sad', moodOf }).every((c) => /neutral/.test(c)));
+    let last = [];
+    const seen = new Set();
+    for (let i = 0; i < 200; i++) { const n = nextClip(mix, last); assert.notEqual(n, last.at(-1)); seen.add(n); last = [...last, n].slice(-3); }
+    assert.equal(seen.size, 3);
+    assert.equal(nextClip(['/c/one.gif'], ['/c/one.gif']), '/c/one.gif');
+    assert.equal(nextClip([], []), '');
+    assert.ok(dwell('normal', { rnd: () => 0 }) >= 20000 && dwell('quick', { alone: true, rnd: () => 0 }) >= 6000);
+});
+
+test('a feeling takes over for a moment, waits for its name, and then she rests again', () => {
+    let t = 0;
+    const me = makeIdle({ now: () => t, rnd: () => 0 });
+    me.meet('bambi.png');
+    me.feel({ count: 3, look: '|neutral', stay: 0 });
+    assert.equal(me.phase(), 'rest');
+    const mix = ['/a.gif', '/b.gif', '/c.gif'];
+    const a = me.clip(mix, 20000);
+    t = 5000; assert.equal(me.clip(mix, 20000), a, 'the clip holds until its time is up');
+    t = 21000; assert.ok(me.due()); assert.notEqual(me.clip(mix, 20000), a);
+    me.feel({ count: 4, look: '|neutral', stay: 0 }); assert.equal(me.phase(), 'rest', 'a new line waits for its feeling');
+    t = 22000; me.feel({ count: 4, look: '|joy', stay: 14 }); assert.equal(me.phase(), 'feel');
+    t = 30000; me.hold(); t = 40000; assert.equal(me.phase(), 'feel', 'while she types it stays');
+    t = 45000; me.tick(); assert.equal(me.phase(), 'rest');
+    me.feel({ count: 5, look: '|joy', stay: 14 }); assert.equal(me.phase(), 'rest');
+    t = 48500; me.tick(); assert.equal(me.phase(), 'feel', 'the same feeling again shows after a short wait');
+    me.touch('/tap.gif', 5000); assert.equal(me.phase(), 'act');
+    t = 54000; me.tick(); assert.equal(me.phase(), 'feel');
+    const now = me.current(); me.drop(now); assert.notEqual(me.clip(mix, 20000), now, 'a missing file is skipped');
+    assert.deepEqual(loopPrefs({ loop: { pace: 'x', stay: 900 } }), { on: true, pace: 'normal', stay: 60, move: 'sway', out: {} });
 });

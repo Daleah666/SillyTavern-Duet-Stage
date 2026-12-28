@@ -154,6 +154,43 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         const posed = (await her()).src;
         await page.click('.dv-pic[data-path=""]'); await sleep(300); await page.keyboard.press('Escape');
         check('Idle pose keeps the one you pick', /hair-sway/.test(posed), posed);
+        // her idle loop (0.9.0)
+        {
+            const set = (o) => page.evaluate((x) => Object.assign(window.mock.state.extensionSettings['st-duet-stage'].box.loop, x), o);
+            const src = async () => (await her()).src;
+            await set({ stay: 4, pace: 'quick' });
+            const say = (mes) => page.evaluate(async (t) => { const c = window.mock.state.chat; c.push({ name: 'Bambi', is_user: false, mes: t, swipes: [t], swipe_id: 0 }); await window.mock.eventSource.emit(window.mock.eventTypes.MESSAGE_UPDATED, c.length - 1); }, mes);
+            await say('[happy] Hi you!'); await sleep(900);
+            const felt = await src();
+            const seen = new Set();
+            for (let i = 0; i < 34; i++) { await sleep(1000); if (i > 6) seen.add(await src()); }
+            check('her line shows its own moving clip first', /joy-happy-breath/.test(felt), felt);
+            check('then she goes back to her loop by herself and changes clip in it', seen.size >= 2 && [...seen].every((x) => /\.gif/.test(x)), [...seen]);
+            await set({ stay: 30 });
+            const before = await src();
+            const spot = await page.evaluate(() => { const r = document.querySelector('#duet-fig-r .dv-stand img:not(.is-leaving)').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            await page.mouse.click(...spot); await sleep(900);
+            const tapped = await src();
+            check('a tap on her plays another clip', tapped !== before && /\.gif/.test(tapped), { before, tapped });
+            await page.click('[data-pop="idle"]'); await page.waitForSelector('[data-act="loop-pace"]');
+            await page.screenshot({ path: path.join(out, 'idle-pop.png') });
+            const l = await page.evaluate(() => { const p = document.querySelector('#duet-pop'); return { w: p.scrollWidth <= p.clientWidth + 1, mix: p.querySelectorAll('.dv-mix').length }; });
+            check('Idle pose holds the loop settings, and each clip has its own tick', l.w && l.mix >= 2, l);
+            await page.click('[data-act="loop-move"][data-k="float"]'); await sleep(200);
+            const moved = await page.evaluate(() => getComputedStyle(document.querySelector('#duet-fig-r .dv-stand img')).animationName);
+            check('How she moves changes at once', moved === 'dv-float', moved);
+            await page.click('#duet-pop [data-act="loop-out"]'); await sleep(200);
+            const outN = await page.evaluate(() => Object.values(window.mock.state.extensionSettings['st-duet-stage'].box.loop.out).flat().length);
+            check('a clip can be left out of the loop', outN === 1, outN);
+            await page.keyboard.press('Escape'); await sleep(200);
+            // her clips were moved away while the stage was open
+            await page.route(/\/characters\/bambi\/.*\.gif/, (r) => r.abort());
+            await set({ stay: 4, pace: 'quick' }); await page.evaluate(() => window.mock.eventSource.emit(window.mock.eventTypes.CHAT_CHANGED));
+            await say('[flirty] Mm.'); await sleep(7000);
+            const gone = await page.evaluate(() => { const f = document.getElementById('duet-fig-r'); const i = f.querySelector('.dv-stand img:not(.is-leaving)'); return { src: f.dataset.pic, up: !!i && i.naturalWidth > 0, empty: f.classList.contains('is-empty') }; });
+            check('clips that were moved away leave her on a still, never on an empty stage', gone.up && !gone.empty, gone);
+            await page.unroute(/\/characters\/bambi\/.*\.gif/);
+        }
         for (const w of [3000, 1366, 1100, 700, 390]) {
             await page.setViewportSize({ width: w, height: 800 }); await sleep(400);
             const fit = await box();

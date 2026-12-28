@@ -64,7 +64,7 @@ function standOf(fig) {
 }
 
 /* Put a picture on a figure. The same picture stays untouched, so a clip keeps playing. */
-export function showPicture(fig, { url, name, sprite, idle, fallback }) {
+export function showPicture(fig, { url, name, sprite, idle, fallback, gone }) {
     const stand = standOf(fig);
     let cap = fig.querySelector(':scope > figcaption');
     if (!cap) { cap = document.createElement('figcaption'); fig.append(cap); }
@@ -93,15 +93,30 @@ export function showPicture(fig, { url, name, sprite, idle, fallback }) {
         flags();
         drop();
         stand.append(img);
+        /* the new picture picks up the sway where the old one is, so the change never jumps */
+        try {
+            const from = old[old.length - 1]?.getAnimations?.().find((a) => a.animationName);
+            const to = img.getAnimations?.().find((a) => a.animationName);
+            if (from && to && from.animationName === to.animationName) to.currentTime = from.currentTime;
+        } catch { /* no sway running */ }
         requestAnimationFrame(() => requestAnimationFrame(() => img.classList.remove('is-coming')));
     };
     img.addEventListener('load', arrive, { once: true });
     img.addEventListener('error', () => {
         if (fig.dataset.pic !== want) return;
+        if (gone) { delete fig.dataset.pic; gone(); return; }
         if (fallback && bare(fallback) !== want) showPicture(fig, { url: fallback, name, sprite: false, idle: false, fallback: '' });
         else { fig.classList.add('is-empty'); drop(); }
     }, { once: true });
     img.src = url;
+}
+
+const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function hop(fig) {
+    if (!quiet()) standOf(fig).animate([{ translate: '0 0' }, { translate: '0 -14px' }, { translate: '0 0' }, { translate: '0 -4px' }, { translate: '0 0' }], { duration: 460, easing: 'ease-out' });
+}
+export function fidget(fig) {
+    if (!quiet()) standOf(fig).animate([{ rotate: '0deg' }, { rotate: '-1.6deg' }, { rotate: '1.1deg' }, { rotate: '0deg' }], { duration: 760, easing: 'ease-in-out' });
 }
 
 /* ---------------- where she stands ---------------- */
@@ -316,6 +331,7 @@ export function bootStand(hooks) {
     const done = (ev) => {
         if (!drag || drag.id !== ev.pointerId) return;
         if (drag.moved) api.save();
+        else if (ev.type === 'pointerup') api.tap?.();
         drag = null;
         fig.classList.remove('is-dragging');
     };

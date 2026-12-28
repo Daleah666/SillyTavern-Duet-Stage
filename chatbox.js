@@ -4,6 +4,8 @@
  * The voice picker and the way a line is split for reading come from the Duet Staging page.
  */
 
+import { MOVES, PACES, bare, isMoving, loopPrefs } from './idle.js';
+
 export const TOOL_ICONS = {
     brush: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3-3z"/><path d="M9 11.8c-2.2 0-4 1.8-4 4 0 1.4-.6 2.5-2 3.2 1 .6 2.3 1 3.6 1 3 0 5.4-2.3 5.4-5.2z"/></svg>',
     photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="m21 15.5-4.6-4.6L7 20"/></svg>',
@@ -87,6 +89,7 @@ export function boxPrefs(s) {
     if (!b.typing || typeof b.typing !== 'object') b.typing = {};
     b.typing = { on: b.typing.on !== false, speed: Math.min(3, Math.max(0.5, Number(b.typing.speed) || 1)), style: String(b.typing.style || '') };
     if (!b.idle || typeof b.idle !== 'object') b.idle = {};
+    loopPrefs(b);
     return b;
 }
 
@@ -94,7 +97,7 @@ export function boxPrefs(s) {
 
 const pressed = (on) => `aria-pressed="${!!on}"`;
 
-export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, thumb }) {
+export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out = [], thumb }) {
     const head = (t) => `<header><b>${t}</b><button type="button" data-act="pop-close" aria-label="Close">✕</button></header>`;
     if (kind === 'voice') {
         if (!canSpeak()) return `${head('♪ Voice')}<p class="dv-note">This browser has no voices to read with.</p>`;
@@ -118,8 +121,19 @@ export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, thu
         return `${head('Background')}${box.bg ? `<label>Brightness<input type="range" data-box="bgA" min="0.1" max="1" step="0.05" value="${box.bgA}"></label>` : ''}<div class="dv-pics"><button type="button" class="dv-pic wide" data-act="bg-pick" data-file="" ${pressed(!box.bg)}><b>None</b></button>${tiles}</div>`;
     }
     if (kind === 'idle') {
-        const tiles = idles === null ? '<p class="dv-note">Getting her pictures…</p>' : idles.map((s) => { const p = String(s.path).split('?')[0]; return `<button type="button" class="dv-pic" data-act="idle-pick" data-path="${esc(p)}" ${pressed(idle === p)}><img alt="" loading="lazy" src="${esc(s.path)}"></button>`; }).join('');
-        return `${head('Idle pose')}<p class="dv-note">How she stands between moods. Auto lets her mood pick.</p><div class="dv-pics"><button type="button" class="dv-pic" data-act="idle-pick" data-path="" ${pressed(!idle)}><b>🔄 Auto</b></button>${tiles}</div>`;
+        const l = box.loop;
+        const seg = (act, now, all, name) => `<div class="dv-seg" role="group" aria-label="${name}">${all.map(([k, t]) => `<button type="button" data-act="${act}" data-k="${k}" ${pressed(now === k)}>${t}</button>`).join('')}</div>`;
+        const tiles = idles === null ? '<p class="dv-note">Getting her pictures…</p>' : idles.map((s) => {
+            const p = bare(s.path);
+            const off = out.includes(p);
+            const mix = l.on && isMoving(p) ? `<button type="button" class="dv-mix" data-act="loop-out" data-path="${esc(p)}" ${pressed(!off)} aria-label="${off ? 'Put this clip back in her loop' : 'Leave this clip out of her loop'}" title="${off ? 'Put it back in her loop' : 'Leave it out of her loop'}">${off ? '＋' : '✓'}</button>` : '';
+            return `<div class="dv-picwrap${off ? ' is-out' : ''}"><button type="button" class="dv-pic" data-act="idle-pick" data-path="${esc(p)}" ${pressed(idle === p)} title="Keep her in this pose"><img alt="" loading="lazy" src="${esc(s.path)}"></button>${mix}</div>`;
+        }).join('');
+        return `${head('Idle pose')}<label class="check"><input type="checkbox" data-box="loopOn" ${l.on ? 'checked' : ''}> 🔁 Moving idles are her default loop</label>
+${l.on ? `<p class="dv-lbl">Next clip</p>${seg('loop-pace', l.pace, Object.entries(PACES).map(([k, v]) => [k, v[0]]), 'How often she changes clip')}
+<label>A feeling stays<input type="range" data-box="loopStay" min="4" max="60" step="2" value="${l.stay}"></label>` : ''}
+<p class="dv-lbl">How she moves</p>${seg('loop-move', l.move, Object.entries(MOVES), 'How she moves')}
+<p class="dv-note">Tap a picture to keep her in it. ✓ means it's in her loop.</p><div class="dv-pics"><button type="button" class="dv-pic" data-act="idle-pick" data-path="" ${pressed(!idle)}><b>🔄 Auto</b></button>${tiles}</div>`;
     }
     if (kind === 'size') {
         const line = (icon, l, n, c) => `<div class="dv-size" style="--k:${c}"><span>${icon} ${l}</span><b>${short(n)}</b><i><s style="width:${size.total ? Math.min(100, Math.round((n / Math.max(size.limit, size.total)) * 100)) : 0}%"></s></i></div>`;
