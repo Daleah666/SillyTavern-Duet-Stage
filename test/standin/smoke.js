@@ -77,6 +77,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             await page.click('#duet-send');
             await page.waitForFunction(() => window.calls.some((c) => c[0] === 'generate'), null, { timeout: 5000 }).catch(() => {});
             await sleep(700);
+            await page.waitForFunction(() => !document.querySelector('.is-typing'), null, { timeout: 15000 }).catch(() => {});   // she types it out first
             const afterSend = await page.evaluate(() => ({ gen: window.calls.filter((c) => c[0] === 'generate').map((c) => c[1]), chat: window.mock.state.chat.length, shown: /exactly what I hoped/.test(document.getElementById('duet-vn').innerText), ta: document.getElementById('duet-ta').value }));
             check(L, 'Send goes through SillyTavern generate and her reply lands on the stage', afterSend.gen[0] === 'normal' && afterSend.chat === 4 && afterSend.shown && afterSend.ta === '', afterSend);
             await page.click('#duet-continue'); await sleep(500);
@@ -87,7 +88,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             // 0.3.0 features are still wired in
             await page.click('#duet-under [data-nav="settings"]'); await sleep(400);
             const toggles = await page.evaluate(() => [...document.querySelectorAll('#duet-drawer [data-feature-toggle]')].map((x) => x.getAttribute('data-feature-toggle') + (x.checked ? '+' : '-')));
-            check(L, 'Settings lists 20 switches, all on, with suggestions, the link, the talk layout and the scene notes', toggles.length === 20 && toggles.every((t) => t.endsWith('+')) && toggles.includes('suggest+') && toggles.includes('link+') && toggles.includes('habit+') && toggles.includes('scenefill+'), toggles);
+            check(L, 'Settings lists 21 switches, all on, with suggestions, the link, the talk layout and the scene notes', toggles.length === 21 && toggles.every((t) => t.endsWith('+')) && toggles.includes('suggest+') && toggles.includes('link+') && toggles.includes('habit+') && toggles.includes('scenefill+'), toggles);
             await page.screenshot({ path: path.join(out, `${L}-settings.png`) });
 
             await page.click('#duet-drawer [data-feature-toggle="suggest"]'); await sleep(400);

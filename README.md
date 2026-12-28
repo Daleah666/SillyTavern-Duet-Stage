@@ -83,6 +83,11 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 - **You on stage** (switch). Your character stands between the info panel and the chat when the window has room for all three, otherwise you are a card in the info panel.
 - **What's new** (`whatsnew.js`). Add a block on top with every version; a unit test checks it matches the manifest.
 
+## She types live, and the mechanics stay hidden (0.8.0)
+
+- **Live typing** (`livetype.js`). A show over the text that is already there or still streaming: no extra model calls, the saved message is never touched. For the first 240 letters she types at her own pace with at most three slips (a phrase she deletes, a typo she fixes); the rest flows. Her style (shy, bratty, bubbly, cool, easygoing) is read from words in her card, or picked under ✦ Look. The emoji under a line is worked out from the line and her mood, so it is always the same one, and it is display only. A tap, Stop, a hidden tab or a chat change shows the whole line at once; it is off under reduced motion.
+- **Mechanics stay hidden** (`backstage.js`, switch). BetterSimTracker (`<bst_inject_block>`) and Card Creator (`[… RIGHT NOW]`) both put raw numbers in the prompt and ask the model not to recite them. BetterSimTracker can only leave a stat out (*Include in prompt injection*) or switch its whole note off; Card Creator has one on/off. So the finished prompt is rewritten just before it goes out (`GENERATE_AFTER_COMBINE_PROMPTS`, `CHAT_COMPLETION_PROMPT_READY`): each number becomes one plain line on how she feels, rules and stat names are dropped, one line says nobody in the story knows of the mechanics. The trackers' own numbers and settings are not changed.
+
 ## The Duet Staging link (sync.js, 0.3.1)
 
 With the **Duet Stage Companion** Chrome extension (0.2.0+, `chrome-companion/` in the desktop-companion repo) installed, a 🔗 button appears in SillyTavern's top bar. Open Duet Staging (the Claude page) in another tab of the same Chrome and the dot turns green. From then on:

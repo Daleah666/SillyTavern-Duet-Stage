@@ -11,6 +11,8 @@ export const TOOL_ICONS = {
     idle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7.5v7M8.5 10.5 12 9l3.5 1.5M12 14.5l-2.5 6.5M12 14.5l2.5 6.5"/><path d="M4 21h16" opacity=".5"/></svg>',
 };
 
+import { STYLES } from './livetype.js';
+
 /* ---------------- how much the next reply sends ---------------- */
 
 const guess = (t) => Math.round(String(t || '').length / 3.8);
@@ -82,6 +84,8 @@ export function boxPrefs(s) {
     b.voice = { name: String(b.voice.name || ''), auto: b.voice.auto === true, actions: b.voice.actions === true, rate: Math.min(1.6, Math.max(0.6, Number(b.voice.rate) || 1)) };
     if (typeof b.bg !== 'string') b.bg = '';
     b.bgA = Math.min(1, Math.max(0.1, Number(b.bgA) || 0.42));
+    if (!b.typing || typeof b.typing !== 'object') b.typing = {};
+    b.typing = { on: b.typing.on !== false, speed: Math.min(3, Math.max(0.5, Number(b.typing.speed) || 1)), style: String(b.typing.style || '') };
     if (!b.idle || typeof b.idle !== 'object') b.idle = {};
     return b;
 }
@@ -104,7 +108,10 @@ export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, thu
     if (kind === 'look') {
         return `${head('✦ Look')}<label>Text size<input type="range" data-box="text" min="0.7" max="1.75" step="0.05" value="${textScale}"></label>
 <div class="dv-seg" role="group" aria-label="Bubbles">${[['glass', 'Glass'], ['solid', 'Solid'], ['clear', 'Clear']].map(([k, l]) => `<button type="button" data-act="look-bubbles" data-k="${k}" ${pressed(box.bubbles === k)}>${l}</button>`).join('')}</div>
-<label class="check"><input type="checkbox" data-box="glow" ${box.glow ? 'checked' : ''}> Pink glow around her</label>`;
+<label class="check"><input type="checkbox" data-box="glow" ${box.glow ? 'checked' : ''}> Pink glow around her</label>
+<label class="check"><input type="checkbox" data-box="typeOn" ${box.typing.on ? 'checked' : ''}> ⌨️ She types live: pauses, deletes, fixes typos</label>
+<label>Typing speed<input type="range" data-box="typeSpeed" min="0.5" max="3" step="0.25" value="${box.typing.speed}"></label>
+<label>She types<select data-box="typeStyle"><option value="">From her card</option>${Object.entries(STYLES).map(([k, v]) => `<option value="${k}" ${box.typing.style === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>`;
     }
     if (kind === 'bg') {
         const tiles = bgs === null ? '<p class="dv-note">Getting your backgrounds…</p>' : bgs.map((f) => `<button type="button" class="dv-pic wide" data-act="bg-pick" data-file="${esc(f)}" ${pressed(box.bg === f)} title="${esc(f)}"><img alt="" loading="lazy" src="${esc(thumb(f))}"></button>`).join('') || '<p class="dv-note">SillyTavern has no backgrounds yet.</p>';
