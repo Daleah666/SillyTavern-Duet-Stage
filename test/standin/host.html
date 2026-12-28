@@ -143,10 +143,11 @@
       /* ?notes=junk: a model that ignores the four-line format */
       if (scene && q.get('notes') === 'junk') return 'Sure! Bambi seems really happy right now and the two of them are getting along.';
       if (scene) {
+        const feel = /^Feelings:/m.test(prompt) && window.feelings ? `\nFeelings: ${window.feelings}` : '';
         const last = [...chat].reverse().find((m) => !m.is_user);
         return /\[happy\]/.test(last && last.mes || '')
-          ? '<think>\nWhat is going on here.\n</think>\n**Scene:** Bambi pulls Del down onto the couch, delighted\nMood: *happy*\nQuest: Hear the rest of Del\'s long day\nBond: "Sweethearts, still shy"'
-          : 'Scene: Curled up together on the couch after a long day\nMood: flirty\nQuest: none\nBond: Close and teasing';
+          ? '<think>\nWhat is going on here.\n</think>\n**Scene:** Bambi pulls Del down onto the couch, delighted\nMood: *happy*\nQuest: Hear the rest of Del\'s long day\nBond: "Sweethearts, still shy"' + feel
+          : 'Scene: Curled up together on the couch after a long day\nMood: flirty\nQuest: none\nBond: Close and teasing' + feel;
       }
       const three = 'Come here and find out.\nI could think of a few things, starting with you.\nTell me what bored-you wants first.';
       /* a thinking model whose scratch work reaches the extension, closed and cut off */

@@ -87,6 +87,12 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 
 `ideas.js`. The row above the chat box shows the ideas SillyTavern-Choices made for her newest line, or your own from ✨. Sets for older lines, stuck lines ("la lala la lala") and lines you already said are left out. Background asks run one at a time, because two at once shorten each other's answers and make SillyTavern drop a Send. A *Send selected* that was dropped is pressed again when the AI is free. What Choices saved on the chat is only read; its send template loses its backticks.
 
+## Her stats and the Mix (0.10.0)
+
+- **Her stats** (`stats.js`, switch *Her stats*). Eleven feelings, each changing one visible thing. 0 to 100 is everyday; the 🔥 ones reach 200. Past 100 that feeling is overdrive: at most one of them leads her prompt, it cools by 2 a reply when nothing feeds it, and it can be switched off per stat. The first six follow Card Creator's bars and its scoring (read only). The rest, and energy both ways, are scored in the scene notes ask that already runs after her reply, so there is no extra ask, and each reply counts once. Energy also rests back to 70 while you are away. Her prompt gets sentences, never numbers (`statsPrompt`), and only the feelings that stand out. Card Creator's *She knows where you two stand* switch turns the note off too.
+- **Mix** (`mix.js`, switch *Mix*). Tags for both sides, saved with the chat (`duet_mix`). Your side steers her and the reply ideas and never writes or sends for you. *You lose* only changes how things turn out in the story.
+- Cards that read as under 18 (`grownUp`) get no love stats and no Mix.
+
 ## Her moves and the bars (0.9.1)
 
 - **Her moves** (`moves.js`). Every moving clip she has, playing small, with its name taken from the file. A tap plays it on stage for 20 seconds, ✓ keeps it in her loop, 📌 keeps only that one. Videos in her gallery folder (`user/images/<name>`) join when they have a see-through background (read from the WebM header) and no clip in her sprite folder shares a word with them, since most are twins.
@@ -94,7 +100,7 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 - **Auto-send** (⏱, off until switched on). Text you typed and left alone sends itself after the wait you set, with a countdown for the last 10 seconds. Another tab, a reply under way, the microphone or an empty box holds it. Commands that start with / are never sent by themselves.
 - **Emoji and color in their lines** (`livetype.js`: `sprinkle`, `tint`; under ✦ Look). Display only.
 - **The sign under her** says whether she is moving and which clip plays, or what holds her still. A tap opens Her moves or lifts the hold.
-- **The bars** (`meters.js`). Plain names, one sentence each on what you would notice right now, and on a tap low, middle and high with a sample line, and what raises or lowers it. The numbers stay Card Creator's: with *Score every reply* on, the AI moves affection, trust, spark, comfort and jealousy by up to 5 for each of your lines. Energy only goes down by itself.
+- **The bars** (now `stats.js`). Plain names, one sentence each on what you would notice right now, and on a tap low, middle and high with a sample line, and what raises or lowers it. The numbers stay Card Creator's: with *Score every reply* on, the AI moves affection, trust, spark, comfort and jealousy by up to 5 for each of your lines. Energy only goes down by itself.
 
 ## Her idle loop (0.9.0)
 

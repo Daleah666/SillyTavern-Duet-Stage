@@ -40,6 +40,10 @@ export function feelingOf(key, value, desc) {
 
 const RULE = 'How she feels only shows in what she says and does. In the story nobody knows of any meter, stat, score, number, percentage, level, stage name, rule, dice, button or tool behind it, so she never names one, even if an earlier line did.';
 
+/* the stage sends her feelings itself (stats.js), so Card Creator's own list of them is left out */
+let own = false;
+export const ownStats = (on) => { own = !!on; };
+
 function softTracker(block) {
     const desc = {};
     for (const m of (block.match(/<BST_STAT_SEMANTICS>([\s\S]*?)<\/BST_STAT_SEMANTICS>/i)?.[1] || '').matchAll(/^\s*-\s*([\w-]+)\s*:\s*(.+)$/gm)) desc[m[1]] = m[2];
@@ -65,6 +69,7 @@ function softTracker(block) {
 function softHeart(block) {
     return block
         .replace(/\s*\((affection\s+-?\d[^)]*)\)/i, (_, list) => {
+            if (own) return '';
             const f = [...list.matchAll(/([a-z]+)\s+(-?\d+)/gi)].map((m) => feelingOf(m[1], m[2], '')).filter((x) => x && !/^on her mind/.test(x));
             return f.length ? `. She ${f.join('; ')}` : '';
         })

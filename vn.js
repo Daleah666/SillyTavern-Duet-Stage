@@ -14,14 +14,15 @@ import { ensureFeatures, FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
 import { bootStand, fidget, hop, isBoxed, place, showPicture, tidyPick } from './stand.js';
-import { meterHTML, metersNote } from './meters.js';
+import { chipsHTML, flip, mixCount, mixHTML, mixOf, mixPrompt, mixVoice, okOwn, surprise } from './mix.js';
+import { applyMoves, askFor, askLine, grownUp, nowOf, readMoves, statPrefs, statsHTML, statsOf, statsPrompt, topOf, valueOf } from './stats.js';
 import { galleryVideos, isVideo, moveName, newVideos, signOf } from './moves.js';
 import { choiceIdeas, choicesOn, cleanIdeas, tidyChoices, yourLines } from './ideas.js';
 import { bare, dwell, isMoving, makeIdle, mixFor, movingOnly } from './idle.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
 import { shelfHTML } from './librarylook.js';
-import { bootBackstage } from './backstage.js';
+import { bootBackstage, ownStats } from './backstage.js';
 import { emojiFor, makeTypist, sprinkle, styleFor, tint } from './livetype.js';
 import { cameBack, makeAutoSend, workingOf } from './working.js';
 import { bootWindows } from './windows.js';
@@ -56,8 +57,7 @@ const FEELING_MOOD = { amusement: 'smug', desire: 'flirty', embarrassment: 'flus
 const NEUTRAL = ['neutral', 'normal', 'base', 'default', 'idle', 'standing', 'stand'];
 /* Card Creator's rule for an idle clip, so both extensions agree on which of her files loop */
 const IDLE_CLIP = /\.gif$|(?:^|[-_ ])(idle|breath|cycle|bounce|sway|flourish|wave)(?:[-_. ]|$)/i;
-/* Card Creator's 💗 Right now bars, read from extensionSettings['st-card-creator'].hearts; never written here */
-const HEART_BARS = [['aff', '💗 Affection', '#ff7cbf'], ['trust', '🤝 Trust', '#7dd3fc'], ['spark', '✨ Spark', '#c084fc'], ['comfort', '☁ Comfort', '#86efac'], ['jeal', '😾 Jealousy', '#fbbf24'], ['energy', '⚡ Energy', '#fde047']];
+/* Card Creator's names for where you two stand, from its first four bars */
 const HEART_STAGES = [[0, 'Strangers'], [20, 'Friendly'], [40, 'Close friends'], [60, 'Crushing'], [78, 'Sweethearts'], [92, 'Devoted']];
 /* the scene notes on the game panel: what the AI may fill, and how long each may be */
 const SCENE_FIELDS = [['scene', 200], ['mood', 40], ['quest', 160], ['bond', 48]];
@@ -447,6 +447,7 @@ function mount() {
     <button type="button" id="duet-untuck" data-act="box-tuck" aria-label="Open the chat again"><b>▴ Chat</b><span></span></button>
     <div id="duet-work" class="dv-work"><div id="duet-work-now" role="status"></div><div id="duet-work-auto"></div></div>
     <div id="duet-pop" class="dv-pop" role="dialog" aria-label="Chat box tools" hidden></div>
+    <div id="duet-mixrow" class="dv-mixrow" hidden aria-label="Mix that is on"></div>
     <div id="duet-sug" class="dv-sug" hidden aria-label="Suggested replies"></div>
     <div class="dv-write">
       <textarea id="duet-ta" rows="2" placeholder="Pick a character to talk to" aria-label="Message" title="Enter sends. Shift+Enter makes a new line. [mood] sets her face."></textarea>
@@ -478,6 +479,7 @@ function mount() {
   <div id="duet-under" class="dv-under">
     <button type="button" class="dv-uic" data-act="show-column" data-duet-tip="Show the SillyTavern chat column" aria-label="Show the SillyTavern chat column">${icon('chat')}</button><span class="dv-ulbl">ST chat</span>
     <button type="button" class="dv-uic" data-act="pop" data-pop="idle" data-duet-tip="Her moves: every moving clip she has" aria-label="Her moves">${TOOL_ICONS.idle}</button><span class="dv-ulbl">Her moves</span>
+    <button type="button" class="dv-uic" data-act="pop" data-pop="mix" data-feature="mix" data-duet-tip="Mix: how she acts and how you act" aria-label="Mix">${TOOL_ICONS.mix}</button><span class="dv-ulbl" data-feature="mix">Mix</span>
     <button type="button" class="dv-uic" id="duet-calm" data-act="calm" aria-pressed="false" data-duet-tip="Calm: one gentle moving loop, no other changes" aria-label="Calm">${icon('still')}</button><span class="dv-ulbl">Calm</span>
     <button type="button" class="dv-uic" data-act="nav" data-nav="settings" data-duet-tip="Stage settings" aria-label="Settings">${icon('gear')}</button><span class="dv-ulbl">Settings</span>
   </div>
@@ -637,6 +639,22 @@ function sceneNotes(ctx) {
     return n;
 }
 
+/* her stats, up to date. Null without a character */
+function herStats(ch) {
+    if (!ch?.avatar) return null;
+    const s = statPrefs(prefs());
+    const adult = grownUp([field(ch, 'description'), field(ch, 'personality'), field(ch, 'scenario'), (ch.tags || ch.data?.tags || []).toString()].join('\n'));
+    return { s, r: statsOf(s, ch.avatar, heartsOf(ch)), adult };
+}
+function applyStats() {
+    const ctx = getCtx();
+    if (typeof ctx.setExtensionPrompt !== 'function') return;
+    const on = habitOn(ctx) && featureOn(prefs(), 'stats') && ctx.extensionSettings?.['st-card-creator']?.heartPrompt !== false;
+    const h = on ? herStats(activeChar(ctx)) : null;
+    ownStats(!!h);
+    ctx.setExtensionPrompt('st-duet-stage-stats', h ? statsPrompt(h.s, h.r, { her: activeChar(ctx).name, you: personaName(ctx), adult: h.adult }) : '', 1, 2, false, 0);
+}
+
 function sceneFillOn(ctx) {
     return habitOn(ctx) && featureOn(prefs(), 'scenefill');
 }
@@ -660,16 +678,17 @@ function gameHTML(ctx, ch) {
     const lastThem = [...chat].reverse().find((m) => m && !m.is_user && !m.is_system);
     const mood = String(notes.mood || h?.emo || moodIn(mesText(lastThem)) || expressionNow().label || '');
     let stage = '';
-    if (h) {
-        const v = (pct(h.aff) + pct(h.trust) + pct(h.spark) + pct(h.comfort)) / 4;
+    const st = featureOn(prefs(), 'stats') ? herStats(ch) : null;
+    if (st || h) {
+        const n = (k) => pct(st ? valueOf(st.s, st.r, k) : h[k]);
+        const v = (n('aff') + n('trust') + n('spark') + n('comfort')) / 4;
         HEART_STAGES.forEach(([n, label]) => { if (v >= n) stage = label; });
     }
-    const rel = relOf(notes, h);
+    const rel = relOf(notes, st ? Object.fromEntries(['aff', 'trust', 'spark', 'comfort'].map((k) => [k, pct(valueOf(st.s, st.r, k))])) : h);
     const relNow = statusOf(rel.id);
     const name = ch?.name || ctx.name2 || 'Her';
-    const bars = h
-        ? `<p class="dv-note">${esc(metersNote({ scoring: !!ctx.extensionSettings?.['st-card-creator']?.heartScore, stage }))}</p>${HEART_BARS.map(([k, , c]) => meterHTML({ k, value: pct(h[k]), color: c, open: S.meterOpen === k, esc })).join('')}`
-        : `<p class="dv-note">Card Creator's 💗 Right now fills these six bars. Open it once for ${esc(name)} and they show up here.</p>`;
+    const scoring = !!ctx.extensionSettings?.['st-card-creator']?.heartScore || sceneFillOn(ctx);
+    const bars = st ? statsHTML(st.s, st.r, { open: S.meterOpen, setting: S.statsSet, adult: st.adult, scoring, stage, esc }) : '';
     const by = (k) => notes.mine.includes(k) ? '<em class="dv-by" data-by="you">yours</em>' : notes.ai.includes(k) && notes[k] ? '<em class="dv-by" data-by="ai">AI</em>' : '';
     const auto = sceneFillOn(ctx);
     const hint = auto ? 'The AI fills this after her next reply. Type to set it yourself.' : 'Type to set it yourself.';
@@ -758,7 +777,12 @@ async function readScene(auto) {
     }
     const notes = sceneNotes(ctx);
     const open = SCENE_FIELDS.map(([k]) => k).filter((k) => !notes.mine.includes(k));
-    if (!open.length && notes.rel?.by === 'you') {
+    /* her stats are scored in the same ask, once for each reply */
+    const st = featureOn(prefs(), 'stats') ? herStats(activeChar(ctx)) : null;
+    const turn = `${ctx.chatId}|${chat.length}`;
+    const last = chat[chat.length - 1];
+    const ask = auto && st && last && !last.is_user && !last.is_system && st.r.turn !== turn ? askFor(st.s, st.adult, !!ctx.extensionSettings?.['st-card-creator']?.heartScore) : [];
+    if (!open.length && notes.rel?.by === 'you' && !ask.length) {
         if (!auto) toast('info', 'You set every field yourself. Empty one and the AI fills it.');
         return;
     }
@@ -766,22 +790,26 @@ async function readScene(auto) {
     const her = activeChar(ctx)?.name || ctx.name2 || 'her';
     const known = SCENE_FIELDS.map(([k]) => notes[k] ? `${k[0].toUpperCase()}${k.slice(1)}: ${notes[k]}` : '').filter(Boolean).join('\n');
     const prompt = `Pause the roleplay. Do not continue the story. Write the stage notes for what is going on right now between ${her} and ${you}, from the conversation so far.${known ? `\nThe notes so far (keep what still holds, change what moved on):\n${known}` : ''}
-Answer with exactly these five lines and nothing else:
+Answer with exactly these ${ask.length ? 'six' : 'five'} lines and nothing else:
 Scene: where they are and what is happening, one sentence under 20 words
 Mood: ${her}'s mood right now, one or two words
 Quest: what ${you} is after in this scene, under 12 words
 Bond: where ${her} and ${you} stand with each other, two to four words
-Status: the one that fits best from this list: Strangers, Friends, Close friends, Crushing, Dating, In love, Married, Rivals, Complicated, Exes`;
+Status: the one that fits best from this list: Strangers, Friends, Close friends, Crushing, Dating, In love, Married, Rivals, Complicated, Exes${askLine(ask, you, her)}`;
     const chatId = ctx.chatId;
     S.fillBusy = true;
     S.gameSig = '';
     renderGame();
     try {
-        const raw = await quietAnswer(ctx, prompt, 180);
+        const raw = await quietAnswer(ctx, prompt, ask.length ? 260 : 180);
         const got = parseNotes(raw);
         const guess = statusFromWords((afterThinking(raw).match(/^[\s*_#>-]*status[\s*_]*[:：]\s*(.+)$/im) || [])[1]);
         const now = getCtx();
         if (now.chatId !== chatId) return;   /* she switched chats while the model was reading */
+        if (ask.length && getCtx().chatId === chatId) {
+            const moves = readMoves(afterThinking(raw), ask);
+            if (Object.keys(moves).length && applyMoves(st.s, st.r, moves, turn)) { savePrefs(); applyStats(); }
+        }
         const n = sceneNotes(now);
         const filled = open.filter((k) => got[k]);
         if (guess) n.rel = { ...(n.rel || {}), guess };
@@ -959,6 +987,42 @@ function paintBox() {
     }
 }
 
+/* ---------------- Mix ---------------- */
+
+const mixAdult = () => { const h = herStats(activeChar(getCtx())); return h ? h.adult : true; };
+const mixOn = () => featureOn(prefs(), 'mix') && !!activeChar(getCtx()) && mixAdult();
+/* both sides are saved with the chat. A new chat starts clean */
+function myMix() {
+    const meta = getCtx().chatMetadata;
+    const m = mixOf(meta);
+    if (meta) meta.duet_mix = m;
+    return m;
+}
+function mixPane() {
+    const ctx = getCtx();
+    return mixHTML(myMix(), { side: S.mixSide || 'her', her: activeChar(ctx)?.name || 'She', adult: mixAdult(), own: prefs().box.mixOwn, note: S.mixNote || '', esc });
+}
+function applyMix() {
+    const ctx = getCtx();
+    if (typeof ctx.setExtensionPrompt !== 'function') return;
+    ctx.setExtensionPrompt('st-duet-stage-mix', mixOn() ? mixPrompt(mixOf(ctx.chatMetadata), { her: activeChar(ctx).name, you: personaName(ctx), own: prefs().box.mixOwn }) : '', 1, 1, false, 0);
+}
+function renderMix() {
+    const host = document.getElementById('duet-mixrow');
+    if (!host) return;
+    const ctx = getCtx();
+    const m = mixOf(ctx.chatMetadata);
+    const html = mixOn() && mixCount(m) ? chipsHTML(m, { her: String(activeChar(ctx).name).split(' ')[0], own: prefs().box.mixOwn, esc }) : '';
+    if (host._sig !== html) { host._sig = html; host.innerHTML = html; host.hidden = !html; }
+}
+function mixDone(note = '') {
+    S.mixNote = note;
+    getCtx().saveMetadata?.();
+    applyMix();
+    renderMix();
+    if (S.pop.kind === 'mix') { const p = document.getElementById('duet-pop'); const at = p?.scrollTop || 0; renderPop(); if (p) p.scrollTop = at; }
+}
+
 function renderPop() {
     const host = document.getElementById('duet-pop');
     if (!host) return;
@@ -970,7 +1034,7 @@ function renderPop() {
     const ch = activeChar(ctx);
     host.innerHTML = popHTML(kind, {
         box: prefs().box, textScale: Number(hooks.settings().textScale) || 1, esc, bgs: S.pop.bgs, idles: S.pop.idles,
-        idle: prefs().box.idle[ch?.avatar] || '', out: prefs().box.loop.out[ch?.avatar] || [], now: document.getElementById('duet-fig-r')?.dataset.pic || '', sign: kind === 'idle' ? signNow()[1] : '', size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f),
+        idle: prefs().box.idle[ch?.avatar] || '', out: prefs().box.loop.out[ch?.avatar] || [], now: document.getElementById('duet-fig-r')?.dataset.pic || '', sign: kind === 'idle' ? signNow()[1] : '', size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f), mix: kind === 'mix' ? mixPane() : '',
     });
 }
 
@@ -1017,6 +1081,7 @@ function boxChange(el) {
     else if (k === 'typeOn') { b.typing.on = el.checked; typist.finish(); S.logSig = ''; renderLog(); }
     else if (k === 'typeSpeed') b.typing.speed = Number(el.value);
     else if (k === 'typeStyle') { b.typing.style = el.value; S.logSig = ''; renderLog(); }
+    else if (k === 'mixLose') { myMix().lose = el.checked; mixDone(); return; }
     else if (k === 'typeColor') { b.typing.color = el.checked; S.logSig = ''; renderLog(); }
     else if (k === 'autoSend') { b.autosend.on = el.checked; b.autosend.asked = true; auto.poke(true); }
     else if (k === 'autoSecs') { b.autosend.secs = Number(el.value); const out = document.getElementById('duet-auto-secs'); if (out) out.textContent = `${b.autosend.secs} s`; }
@@ -1090,7 +1155,7 @@ async function suggest(auto) {
     S.sug = [];
     renderComposerState();
     try {
-        const raw = await quietAnswer(ctx, `Pause the roleplay. Write three different short replies that ${you} could say next, answering ${her}'s latest line. Style: ${type[2]}. Each reply is one sentence under 18 words, in ${you}'s own voice, first person. Output only the three replies, one per line. No numbering, no quotes, no names, no commentary.${past.length ? ` They must be new, nothing like these: ${past.join(' / ')}` : ''}`, 140);
+        const raw = await quietAnswer(ctx, `Pause the roleplay. Write three different short replies that ${you} could say next, answering ${her}'s latest line. Style: ${type[2]}. Each reply is one sentence under 18 words, in ${you}'s own voice, first person.${mixOn() ? mixVoice(mixOf(talk.chatMetadata), { her, you, own: prefs().box.mixOwn }) : ''} Output only the three replies, one per line. No numbering, no quotes, no names, no commentary.${past.length ? ` They must be new, nothing like these: ${past.join(' / ')}` : ''}`, 140);
         const list = cleanIdeas(parseSug(raw), { said: yourLines(talk), max: 3 });
         if (sugKeyOf(getCtx()) !== key) return;   /* the chat moved on while the model was thinking */
         if (!list.length) {
@@ -1677,6 +1742,7 @@ function paintWork() {
 
 function autoTick() {
     paintWork();
+    renderMix();
     const out = document.getElementById('duet-work-auto');
     const ta = document.getElementById('duet-ta');
     if (!out || !ta) return;
@@ -3060,6 +3126,31 @@ const actions = {
         renderPop();
         renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
     },
+    'mix-side': (el) => { S.mixSide = el.dataset.k; mixDone(); },
+    'mix-flip': (el) => { flip(myMix(), el.dataset.side, el.dataset.id); mixDone(); },
+    'mix-how': (el) => { const m = myMix(); const side = m[el.dataset.side]; side[el.dataset.id] = side[el.dataset.id] >= 3 ? 1 : (side[el.dataset.id] || 0) + 1; mixDone(); },
+    'mix-lose': () => { const m = myMix(); m.lose = !m.lose; mixDone(); },
+    'mix-clear': () => { const m = myMix(); m[S.mixSide || 'her'] = {}; mixDone(); },
+    'mix-surprise': () => { const got = surprise(myMix(), { side: S.mixSide || 'her' }); mixDone(`🎲 ${got.map((o) => o.label).join(' + ')}. Tap again for another.`); },
+    'mix-add': () => {
+        const text = String(document.getElementById('duet-mix-own')?.value || '').trim().slice(0, 80);
+        if (!text) return;
+        if (!okOwn(text)) { mixDone('That one stays out: no school, and only adults.'); return; }
+        const id = `own-${Date.now().toString(36)}`;
+        prefs().box.mixOwn.push({ id, label: text });
+        savePrefs();
+        flip(myMix(), S.mixSide || 'her', id);
+        mixDone(`✍️ Saved and on: ${text}`);
+    },
+    'mix-forget': (el) => {
+        const b = prefs().box;
+        b.mixOwn = b.mixOwn.filter((o) => o.id !== el.dataset.id);
+        savePrefs();
+        const m = myMix();
+        delete m.her[el.dataset.id]; delete m.you[el.dataset.id];
+        mixDone();
+    },
+    'stats-set': () => { S.statsSet = !S.statsSet; S.gameSig = ''; document.activeElement?.blur?.(); renderGame(); },
     meter: (el) => { S.meterOpen = S.meterOpen === el.dataset.k ? '' : el.dataset.k; S.gameSig = ''; renderGame(); },
     'move-play': (el) => { idle.touch(el.dataset.path, 20000); renderSprites().catch((e) => console.warn('[st-duet-stage] move', e)); setTimeout(renderPop, 700); },
     'loop-pace': (el) => { prefs().box.loop.pace = el.dataset.k; savePrefs(); renderPop(); },
@@ -3200,6 +3291,23 @@ function onClick(ev) {
     Promise.resolve(fn(el, ev)).catch((e) => console.warn('[st-duet-stage] action', el.dataset.act, e));
 }
 
+/* Set the stats: the slider, the tick that shows a stat, and the overdrive tick */
+function setStat(el) {
+    const h = herStats(activeChar(getCtx()));
+    if (!h) return;
+    const { stat, statOn, statHot } = el.dataset;
+    const put = (list, k, on) => { const i = list.indexOf(k); if (on && i < 0) list.push(k); if (!on && i >= 0) list.splice(i, 1); };
+    if (statOn) put(h.s.off, statOn, !el.checked);
+    else if (statHot) put(h.s.calm, statHot, !el.checked);
+    else if (stat) {
+        h.r.v[stat] = Number(el.value);
+        delete h.r.moved[stat];
+        const now = el.parentElement.querySelector('small');
+        if (now) now.textContent = nowOf(stat, h.r.v[stat]);
+        el.parentElement.classList.toggle('is-over', h.r.v[stat] > 100);
+    }
+}
+
 function onChange(ev) {
     const id = ev.target?.id;
     if (id === 'duet-solo') {
@@ -3209,6 +3317,11 @@ function onChange(ev) {
         renderChrome();
     } else if (ev.target?.dataset?.note && ev.target.closest('#duet-game')) {
         saveNote(ev.target.dataset.note, ev.target.value);
+    } else if (ev.target?.dataset?.stat || ev.target?.dataset?.statOn || ev.target?.dataset?.statHot) {
+        setStat(ev.target);
+        savePrefs();
+        applyStats();
+        if (!ev.target.dataset.stat) { S.gameSig = ''; ev.target.blur(); renderGame(); }
     } else if (id === 'duet-folder-name') {
         const t = openTag();
         const name = ev.target.value.trim();
@@ -3407,6 +3520,8 @@ function onStageEvent(key, args) {
         S.quiet = false;
         S.mainRun = true;
         S.fail = null;
+        applyStats();
+        applyMix();
         S.stopped = false;
         {
             const chat = Array.isArray(getCtx().chat) ? getCtx().chat : [];
@@ -3456,6 +3571,11 @@ function onStageEvent(key, args) {
         S.relOpen = false;
         applyMemory();
         applyRel();
+        applyStats();
+        S.mixNote = '';
+        applyMix();
+        renderMix();
+        if (S.pop.kind === 'mix') renderPop();
     }
     scheduleRender();
 }
@@ -3534,6 +3654,7 @@ export function bootVn(api) {
     S.stirred = Date.now();
     for (const kind of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(kind, () => { S.stirred = Date.now(); }, { capture: true, passive: true });
     document.getElementById('duet-ta')?.addEventListener('input', (ev) => { if (ev.isTrusted) { S.typedAt = Date.now(); auto.poke(true); } });
+    document.getElementById('duet-game')?.addEventListener('input', (ev) => { if (ev.target?.dataset?.stat) setStat(ev.target); });
     for (const kind of ['pointerdown', 'keydown']) document.getElementById('duet-composer')?.addEventListener(kind, () => auto.poke());
     setInterval(autoTick, 500);
     /* SillyTavern settles on her expression a moment after the line lands. Follow it then, not at the next click */

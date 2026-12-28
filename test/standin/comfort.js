@@ -389,6 +389,51 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
             const yes = [await look('memory'), await look('card')];
             check("the helper's memory shows only when it is installed, and the chat's own note stays", no.every((x) => !x.list && x.old) && yes[0].list === 'user|' && yes[1].list === 'her|bambi.png' && yes.every((x) => x.old), { no, yes });
         }
+        // eleven stats and the Mix (0.10.0)
+        {
+            await open('idle=1&hearts=1', 1600, 870);
+            const note = (k) => page.evaluate((key) => window.calls.filter((c) => c[0] === 'setExtensionPrompt' && c[1] === key).at(-1)?.[2] || '', k);
+            const val = (k) => page.evaluate((key) => Number(document.querySelector(`#duet-game [data-bar="${key}"]`)?.dataset.value), k);
+            check('eleven stats show, each with a sentence', await page.evaluate(() => { const b = [...document.querySelectorAll('#duet-game [data-bar]')]; return b.length === 11 && b.every((x) => x.querySelector('small').textContent.length > 12); }));
+            await page.evaluate(() => { window.feelings = 'heat 4, energy -2, team 3, torn 0'; });
+            const h0 = await val('heat');
+            await page.fill('#duet-ta', 'Come here.'); await page.click('#duet-send'); await page.waitForFunction((h) => Number(document.querySelector('#duet-game [data-bar="heat"]').dataset.value) !== h, h0, { timeout: 12000 });
+            check('her reply moves the new stats, in the ask that was already there', await val('heat') === h0 + 4 && await page.evaluate(() => window.calls.filter((c) => c[0] === 'quiet-scene').length === 1), await val('heat'));
+            await page.click('#duet-game [data-act="stats-set"]'); await sleep(200);
+            const set = (k, v) => page.evaluate(([key, x]) => { const i = document.querySelector(`#duet-game [data-stat="${key}"]`); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); return i.parentElement.querySelector('small').textContent; }, [k, v]);
+            const words = await set('jeal', 170); await set('spark', 85);
+            await page.screenshot({ path: path.join(out, 'stats-set.png') });
+            const told = await note('st-duet-stage-stats');
+            check('a slider past 100 puts her in overdrive and she is told in words', /rival behind everything/.test(words) && /takes over right now: Bambi suspects a rival/.test(told) && !/\d/.test(told), { words, told });
+            await page.click('#duet-game [data-act="stats-set"]'); await sleep(200);
+            const hot = await page.evaluate(() => { const g = document.querySelector('#duet-game .dv-ib'); const e = document.querySelector('#duet-game [data-bar="jeal"]'); e.scrollIntoView({ block: 'center' }); return { over: e.classList.contains('is-over'), wide: g.scrollWidth <= g.clientWidth + 1 }; });
+            check('overdrive looks different on its bar, and nothing sticks out', hot.over && hot.wide, hot);
+            await page.click('#duet-game [data-act="meter"][data-k="jeal"]'); await sleep(200);
+            await page.evaluate(() => document.querySelector('#duet-game [data-bar="jeal"]').scrollIntoView({ block: 'start' }));
+            await page.screenshot({ path: path.join(out, 'stats-over.png') });
+            await page.click('#duet-game [data-act="stats-set"]'); await page.click('[data-stat-hot="jeal"]'); await page.click('[data-stat-on="torn"]'); await page.click('#duet-game [data-act="stats-set"]'); await sleep(200);
+            check('overdrive and a whole stat can be switched off', await val('jeal') === 100 && Number.isNaN(await val('torn')) && !/takes over/.test(await note('st-duet-stage-stats')));
+            // Mix
+            await page.click('[data-pop="mix"]'); await sleep(200);
+            await page.click('#duet-pop [data-act="mix-flip"][data-id="jealous"]'); await page.click('#duet-pop [data-act="mix-flip"][data-id="slow"]');
+            await page.click('#duet-pop [data-act="mix-side"][data-k="you"]'); await page.click('#duet-pop [data-act="mix-flip"][data-id="argue"]');
+            await page.fill('#duet-mix-own', 'always talks about shoes'); await page.click('[data-act="mix-add"]'); await sleep(200);
+            const mix = await page.evaluate(() => ({ chips: [...document.querySelectorAll('#duet-mixrow .dv-mchip')].map((c) => `${c.dataset.side}:${c.textContent}`), meta: mock.state.chatMetadata.duet_mix, pop: document.getElementById('duet-pop').scrollWidth <= document.getElementById('duet-pop').clientWidth + 1 && document.getElementById('duet-pop').getBoundingClientRect().top >= 40 }));
+            await page.evaluate(() => { document.getElementById('duet-pop').scrollTop = 0; }); await page.screenshot({ path: path.join(out, 'mix.png') });
+            const m1 = await note('st-duet-stage-mix');
+            check('Mix has her side and yours, shown as tags above the box', mix.chips.length === 4 && mix.chips.filter((c) => c.startsWith('you:')).length === 2 && mix.pop && /Bambi clearly is jealous/.test(m1) && /Del clearly disputes/.test(m1) && /Never write Del's words/.test(m1), { mix, m1 });
+            await page.fill('#duet-mix-own', 'a schoolgirl'); await page.click('[data-act="mix-add"]'); await sleep(200);
+            check('a school or underage tag of your own is refused', await page.evaluate(() => mock.state.extensionSettings['st-duet-stage'].box.mixOwn.length) === 1 && /only adults/.test(await page.evaluate(() => document.querySelector('#duet-pop .dv-now').textContent)));
+            await page.click('#duet-pop [data-act="mix-side"][data-k="her"]'); await page.click('[data-act="mix-surprise"]'); await sleep(200);
+            const sur = await page.evaluate(() => Object.keys(mock.state.chatMetadata.duet_mix.her).length);
+            await page.keyboard.press('Escape'); await sleep(200);
+            await page.click('#duet-mixrow [data-side="you"] [data-act="mix-how"]'); await sleep(100);
+            const strong = await note('st-duet-stage-mix');
+            for (let i = 0; i < 6; i++) if (await page.$('#duet-mixrow [data-act="mix-flip"]')) { await page.click('#duet-mixrow [data-act="mix-flip"]'); await sleep(80); }
+            check('Surprise me picks two or three, a tap makes a tag stronger, ✕ ends it', sur >= 2 && sur <= 3 && /Del strongly/.test(strong) && await page.evaluate(() => document.getElementById('duet-mixrow').hidden) && await note('st-duet-stage-mix') === '', { sur, strong });
+            const sent = await page.evaluate(() => mock.state.chat.filter((m) => m.is_user).length);
+            check('Mix never writes or sends a line for you', sent === 2 && await page.inputValue('#duet-ta') === '', sent);
+        }
         // reply ideas, next to SillyTavern-Choices (0.9.1)
         {
         await open('idle=1&hearts=1&choices=1', 1600, 870); await sleep(1300);
@@ -418,7 +463,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         // what's new
         check("What's new has a dot until you open it", await page.evaluate(() => document.getElementById('duet-news-btn').classList.contains('has-news')));
         await page.click('#duet-news-btn'); await sleep(400);
-        check("What's new: newest first, dated, matching this version", await page.evaluate(() => { const c = [...document.querySelectorAll('#duet-drawer .dv-news')]; return c[0].textContent.includes(window.DuetStage.version) && /Dec 27, 2026/.test(c[0].textContent) && c.length > 5 && !document.getElementById('duet-news-btn').classList.contains('has-news'); }));
+        check("What's new: newest first, dated, matching this version", await page.evaluate(() => { const c = [...document.querySelectorAll('#duet-drawer .dv-news')]; return c[0].textContent.includes(window.DuetStage.version) && /Dec \d+, 2026/.test(c[0].textContent) && c.length > 5 && !document.getElementById('duet-news-btn').classList.contains('has-news'); }));
         await page.screenshot({ path: path.join(out, 'news.png') });
         await page.keyboard.press('Escape');
         // a normal laptop window
