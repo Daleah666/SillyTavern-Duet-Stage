@@ -236,6 +236,39 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         await page.setViewportSize({ width: 1366, height: 768 }); await sleep(900);
         check('in a smaller window you are a card in the info panel', await page.evaluate(() => document.querySelector('.dv-youcard').offsetParent !== null && document.getElementById('duet-fig-l').offsetParent === null));
         await page.screenshot({ path: path.join(out, 'you-1366.png') });
+        // she types live, and the mechanics stay hidden (0.8.0)
+        await open('idle=1&hearts=1', 1600, 870);
+        const line = '[flirty] *She leans closer and smiles.* Come here, you. I missed talking with you today, and I have been thinking about your story ever since breakfast. ' + 'Then the evening went on and on. '.repeat(20);
+        await page.evaluate(() => { window.seen = []; const body = () => document.querySelector('#duet-log .dv-turn.them[data-live] .body'); window.watch = setInterval(() => { const b = body(); if (b && b.closest('.is-typing')) seen.push(b.textContent); }, 16); });
+        const reply = (text, type = 'normal') => page.evaluate(async ([t, kind]) => {
+            const { chat } = mock.state; const es = mock.eventSource; const T = mock.eventTypes;
+            await es.emit(T.GENERATION_STARTED, kind, {}, false);
+            const m = { name: 'Bambi', is_user: false, mes: '', extra: {} }; chat.push(m);
+            const words = t.split(/(?<= )/);
+            for (let i = 0; i < words.length; i++) { m.mes += words[i]; if (i % 4 === 0) { await es.emit(T.STREAM_TOKEN_RECEIVED, m.mes); await new Promise((r) => setTimeout(r, 12)); } }
+            await es.emit(T.MESSAGE_RECEIVED, chat.length - 1); await es.emit(T.GENERATION_ENDED, chat.length);
+        }, [text, type]);
+        await reply(line); await sleep(500);
+        const mid = await page.evaluate(() => ({ typing: !!document.querySelector('.is-typing'), len: document.querySelector('.dv-turn[data-live] .body').textContent.length, em: !!document.querySelector('.dv-turn[data-live] .body em'), saved: mock.state.chat.at(-1).mes.length, n: mock.state.chat.length }));
+        check('her reply is typed out while the saved message is already whole', mid.typing && mid.len < 400 && mid.saved > 700, mid);
+        await page.screenshot({ path: path.join(out, 'typing.png') });
+        const t0 = Date.now();
+        await page.waitForFunction(() => !document.querySelector('.is-typing'), null, { timeout: 25000 });
+        const typed = await page.evaluate(() => { clearInterval(window.watch); const s = window.seen; let back = 0; for (let i = 1; i < s.length; i++) if (s[i].length < s[i - 1].length) back++; return { back, frames: s.length, left: document.querySelectorAll('.dv-caret, .dv-yet').length, text: document.querySelector('.dv-turn[data-live] .body').textContent, emo: document.querySelector('.dv-turn[data-live] .dv-emo')?.textContent || '', saved: mock.state.chat.at(-1).mes, saves: window.calls.filter((c) => c[0] === 'saveChat').length }; });
+        check('she deletes and corrects on the way', typed.back >= 3, { back: typed.back, frames: typed.frames });
+        check('the whole line is there at the end, nothing left over, and the saved text is untouched', typed.text.trim() === line.replace(/\*/g, '').trim() && typed.left === 0 && typed.saved === line, { text: typed.text.slice(0, 160), left: typed.left });
+        check('a long line is done within 15 seconds', Date.now() - t0 < 15000, Date.now() - t0);
+        await reply('Another line that is long enough to still be typing when you tap it, honestly, it goes on for a bit. ' + line); await sleep(300);
+        await page.click('.dv-turn.is-typing .bubble', { position: { x: 30, y: 30 } }); await sleep(100);
+        check('a tap on the bubble shows it all', await page.evaluate(() => !document.querySelector('.is-typing') && document.querySelector('.dv-turn[data-live] .body').textContent.includes('Another line') && document.querySelector('.dv-turn[data-live] .body').textContent.length > 700));
+        await reply('One more line for the stop button, and it also goes on for a while before it ends. ' + line); await sleep(200);
+        await page.evaluate(() => mock.eventSource.emit(mock.eventTypes.GENERATION_STOPPED)); await sleep(100);
+        check('Stop shows it all', await page.evaluate(() => !document.querySelector('.is-typing')));
+        await page.click('#duet-tools-btn'); await page.click('[data-pop="look"]'); await page.click('[data-box="typeOn"]'); await page.keyboard.press('Escape');
+        await reply('No show this time.'); await sleep(200);
+        check('the switch under Look turns it off, emoji too', await page.evaluate(() => !document.querySelector('.is-typing') && !document.querySelector('.dv-emo') && /No show/.test(document.querySelector('.dv-turn[data-live] .body').textContent)));
+        const sent = await page.evaluate(async () => { const d = { prompt: 'Story so far.\n<bst_inject_block>\n<BST_TRACKER_STATE>\n- Bambi: trust=50; desire=33; mood=Playful\n</BST_TRACKER_STATE>\n</bst_inject_block>\nBambi:' }; await mock.eventSource.emit(mock.eventTypes.GENERATE_AFTER_COMBINE_PROMPTS, d); const c = { chat: [{ role: 'system', content: d.prompt.replace('Story', 'x') }, { role: 'system', content: '<bst_inject_block>\n<BST_TRACKER_STATE>\n- Bambi: trust=95\n</BST_TRACKER_STATE>\n</bst_inject_block>' }] }; await mock.eventSource.emit(mock.eventTypes.CHAT_COMPLETION_PROMPT_READY, c); return [d.prompt, c.chat[1].content]; });
+        check('numbers become feelings in both kinds of prompt', /^Story so far\./.test(sent[0]) && /Bambi:$/.test(sent[0]) && !/\d|bst|tracker/i.test(sent.join(' ')) && /starting to open up/.test(sent[0]) && /trusts them completely/.test(sent[1]), sent);
         // what's new
         check("What's new has a dot until you open it", await page.evaluate(() => document.getElementById('duet-news-btn').classList.contains('has-news')));
         await page.click('#duet-news-btn'); await sleep(400);

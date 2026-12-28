@@ -17,6 +17,8 @@ import { bootStand, isBoxed, place, showPicture, tidyPick } from './stand.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
 import { shelfHTML } from './librarylook.js';
+import { bootBackstage } from './backstage.js';
+import { emojiFor, makeTypist, styleFor } from './livetype.js';
 import { bootWindows } from './windows.js';
 import { NEWS, newsHTML } from './whatsnew.js';
 import { TOOL_ICONS, boxPrefs, hush, popHTML, sayLine, short, sizeOf } from './chatbox.js';
@@ -87,6 +89,7 @@ const S = {
     logShow: 120,
     logEnd: true,
     stick: true,
+    arm: null,
     pop: { kind: '', bgs: null, idles: null },
 };
 
@@ -996,6 +999,9 @@ function boxChange(el) {
     const k = el.dataset.box;
     if (k === 'text') { hooks.settings().textScale = Number(el.value); hooks.applyLayout(); }
     else if (k === 'glow') b.glow = el.checked;
+    else if (k === 'typeOn') { b.typing.on = el.checked; typist.finish(); S.logSig = ''; renderLog(); }
+    else if (k === 'typeSpeed') b.typing.speed = Number(el.value);
+    else if (k === 'typeStyle') { b.typing.style = el.value; S.logSig = ''; renderLog(); }
     else if (k === 'bgA') b.bgA = Number(el.value);
     else if (k === 'auto') b.voice.auto = el.checked;
     else if (k === 'actions') b.voice.actions = el.checked;
@@ -1104,7 +1110,7 @@ function logHTML() {
     if (S.busy && !S.quiet) {
         const last = chat[chat.length - 1];
         const waiting = !last || last.is_user;
-        if (waiting) parts.push(`<article class="dv-turn them pending"><div class="bubble"><b>${esc(them?.name || ctx.name2 || 'Them')}</b><p class="wait">…</p></div></article>`);
+        if (waiting) parts.push(`<article class="dv-turn them pending"><div class="bubble"><b>${esc(them?.name || ctx.name2 || 'Them')}</b><p class="wait" aria-label="typing"><i></i><i></i><i></i></p></div></article>`);
     }
     return parts.join('');
 }
@@ -1121,19 +1127,65 @@ function turnHTML(message, index, isLast) {
         swipe = `<span class="swipes"><button type="button" data-act="swipe-left" data-duet-tip="Previous reply">‹</button><span>${at}/${message.swipes.length}</span><button type="button" data-act="swipe-right" data-duet-tip="Next reply">›</button></span>`;
     }
     const live = isLast ? ' data-live="1"' : '';
-    return `<article class="dv-turn ${kind}"${live}><div class="bubble"><b>${esc(name)}</b><div class="body">${formatMes(text, message, index)}</div>${inner}${swipe}</div></article>`;
+    const emo = kind === 'them' ? herEmoji(text) : '';
+    return `<article class="dv-turn ${kind}"${live}><div class="bubble"><b>${esc(name)}</b><div class="body">${formatMes(text, message, index)}</div>${emo ? `<span class="dv-emo" aria-hidden="true">${emo}</span>` : ''}${inner}${swipe}</div></article>`;
 }
 
 function renderLog() {
     const log = document.getElementById('duet-log');
     if (!log) return;
     const html = logHTML();
-    if (html === S.logSig) return;
+    if (html === S.logSig) { typeAlong(log, false); return; }
     if (S.logEnd) { S.logEnd = false; S.stick = true; }
     S.logSig = html;
     log.innerHTML = html;
+    typeAlong(log, true);
     keepDown();
     logEdge();
+}
+
+/* ---------------- she types live ---------------- */
+
+const typist = makeTypist({ settings: () => prefs().box.typing, onStep: () => keepDown(), onDone: () => { keepDown(); logEdge(); } });
+
+function typingStyle() {
+    const ch = activeChar(getCtx());
+    const card = [ch?.data?.description || ch?.description, ch?.data?.personality || ch?.personality].filter(Boolean).join('\n');
+    return styleFor(card, prefs().box.typing.style);
+}
+
+function herEmoji(text) {
+    return prefs().box.typing.on ? emojiFor(text, moodIn(text) || heartsOf(activeChar(getCtx()))?.emo || '', typingStyle()) : '';
+}
+
+function typingAllowed() {
+    return prefs().box.typing.on && !document.hidden && !prefs().box.tucked && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function armTyping(type) {
+    typist.finish();
+    S.arm = null;
+    if (!typingAllowed() || type === 'impersonate') return;
+    const chat = Array.isArray(getCtx().chat) ? getCtx().chat : [];
+    const last = chat[chat.length - 1];
+    const hers = !!last && !last.is_user && !last.is_system;
+    const shown = document.querySelector('#duet-log .dv-turn.them[data-live] .body')?.textContent.length || 0;
+    S.arm = { old: hers ? mesText(last) : null, idx: hers ? chat.length - 1 : -1, from: hers && type === 'continue' ? shown : 0, ended: false };
+}
+
+function typeAlong(log, redrawn) {
+    const chat = Array.isArray(getCtx().chat) ? getCtx().chat : [];
+    const last = chat[chat.length - 1];
+    if (!last || last.is_user || last.is_system) return;
+    const text = mesText(last);
+    const body = log.querySelector('.dv-turn.them[data-live] .body');
+    if (!body) return;
+    if (typist.live) { if (redrawn) typist.attach(body, herEmoji(text)); return; }
+    const arm = S.arm;
+    if (!arm || !text.trim() || text.trim() === '...' || (arm.idx === chat.length - 1 && text === arm.old)) return;
+    S.arm = null;
+    typist.begin(body, { from: arm.from, style: typingStyle(), seed: `${chat.length}|${last.swipe_id || 0}|${last.send_date || ''}`, emoji: herEmoji(text) });
+    if (arm.ended) typist.end();
 }
 
 /* while you are at the newest line, the chat stays there when pictures, fonts or panels change its size */
@@ -2954,6 +3006,9 @@ function bindEvents() {
         if (S.drawer) { closeDrawer(); return true; }
         return false;
     });
+    bootBackstage(ctx, () => featureOn(prefs(), 'backstage'));
+    document.getElementById('duet-log')?.addEventListener('click', (ev) => { if (typist.live && ev.target.closest('.dv-turn.is-typing')) typist.finish(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) typist.finish(); });
     document.getElementById('duet-log')?.addEventListener('load', keepDown, true);
     document.fonts?.ready?.then(keepDown);
     window.addEventListener('resize', () => requestAnimationFrame(keepDown));
@@ -3017,12 +3072,14 @@ function afterHerReply() {
 function onStageEvent(key, args) {
     if (key === 'GENERATION_STARTED') {
         const type = args[0];
+        if (args[2] === true) return;      /* a dry run only counts tokens */
         if (type === 'quiet') {
             S.quiet = true;
             return;
         }
         S.busy = true;
         S.quiet = false;
+        armTyping(type);
         renderComposerState();
         scheduleRender();
         watchBusy();
@@ -3033,11 +3090,19 @@ function onStageEvent(key, args) {
         clearTimeout(S.busyWatch);
         S.busy = false;
         S.quiet = false;
+        if (!wasQuiet && key === 'GENERATION_STOPPED') { S.arm = null; typist.finish(); }
+        if (!wasQuiet && key === 'GENERATION_ENDED') {
+            typist.end();
+            const arm = S.arm;
+            if (arm) { arm.ended = true; setTimeout(() => { if (S.arm === arm) S.arm = null; }, 3000); }
+        }
         scheduleRender();
         if (key === 'GENERATION_ENDED' && !wasQuiet) afterHerReply();
         return;
     }
     if (key === 'CHAT_CHANGED' || key === 'CHAT_LOADED') {
+        S.arm = null;
+        typist.finish();
         S.logShow = 120;
         S.logEnd = true;
         S.logSig = '';

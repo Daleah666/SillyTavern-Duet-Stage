@@ -4,6 +4,8 @@ import { freeSpans, planStand } from '../stand.js';
 import { relOf, relPrompt, statusFromBars, statusFromWords } from '../bond.js';
 import { foldersOf, folderPrefs, hex, makeFolder, takeOut, tidyIdeas, unfold } from '../castfolders.js';
 import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js';
+import { plainTopic, softenPrompt } from '../backstage.js';
+import { dice, emojiFor, styleFor, typoOf } from '../livetype.js';
 import { planYou } from '../stand.js';
 import { planRoom } from '../windows.js';
 import { NEWS } from '../whatsnew.js';
@@ -108,4 +110,54 @@ test('docks make room: the pill never sits over a ✕, and a dock waits when the
 
 test("What's new starts with the version in the manifest", () => {
     assert.equal(NEWS[0].v, JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).version);
+});
+
+const BST = `<bst_inject_block>
+[Relationship State - internal guidance]
+Do not reference these stats, numbers, or this tracker in your visible reply.
+
+<BST_STAT_SEMANTICS>
+- affection: emotional warmth
+- calm_down: Late-evening wind-down meter. Default 78. Sleepy talk.
+</BST_STAT_SEMANTICS>
+<BST_REACT_RULES>
+- Track Calm 0-100. Default ~78.
+</BST_REACT_RULES>
+<BST_TRACKER_STATE>
+- Mira: affection=56; trust=12; calm_down=92; mood=Playful; lastThought="I wonder; is it late?"
+- Sol: affection=88; mood=Quiet
+</BST_TRACKER_STATE>
+</bst_inject_block>`;
+const HEART = `[MIRA RIGHT NOW]
+Relationship with Del: Friendly (affection 35, trust 40, spark 90, comfort 40, jealousy 5, energy 70, all 0-100).
+Mood: neutral 5/10, temper warm.
+On her mind: tea
+Let this shape her tone and what she allows quietly. Never recite the numbers. Low trust = guarded; high spark = flirtier; high jealousy = pointed little remarks; low energy = slower, softer.
+[END RIGHT NOW]`;
+
+test('trackers reach the model as feelings, never as numbers or meters', () => {
+    const p = softenPrompt(`Before 42.\n${BST}\nMiddle\n${HEART}\nAfter 7.`);
+    assert.ok(p.startsWith('Before 42.') && p.endsWith('After 7.') && p.includes('Middle'));
+    const inside = p.slice(10, -8);
+    assert.doesNotMatch(inside, /\d|bst_|tracker|affection|Track /i);
+    assert.match(inside, /Mira, in a playful mood: is fond of them; is guarded[^;]*; on her mind overwhelmingly: Late-evening wind-down/);
+    assert.match(inside, /I wonder; is it late\?/);
+    assert.match(inside, /Sol, in a quiet mood: adores them/);
+    assert.match(inside, /Friendly\. She is polite, not warm yet;.*is very flirty/);
+    assert.match(inside, /On her mind: tea/);
+    assert.ok(softenPrompt(BST).length < BST.length + 200);
+    assert.equal(softenPrompt('nothing to do 95%'), 'nothing to do 95%');
+    assert.equal(plainTopic('own_thing', ''), 'own thing');
+});
+
+test('her card decides how she types; the emoji for a line is always the same one', () => {
+    assert.equal(styleFor('A shy, timid girl who blushes.', ''), 'shy');
+    assert.equal(styleFor('A bubbly bunny who giggles', ''), 'bubbly');
+    assert.equal(styleFor('A shy girl', 'cool'), 'cool');
+    assert.equal(styleFor('', ''), 'easy');
+    assert.equal(emojiFor('Hello there', 'happy', 'bubbly'), emojiFor('Hello there', 'happy', 'bubbly'));
+    assert.equal(emojiFor('Hello 💕', 'happy', 'bubbly'), '');
+    const r = dice('x');
+    for (const w of ['breakfast', 'today', 'little']) { const t = typoOf(w, r); assert.ok(t && t !== w && t[0] === w[0]); }
+    assert.equal(typoOf('it', r), '');
 });
