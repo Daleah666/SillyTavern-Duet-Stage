@@ -123,7 +123,8 @@
       await eventSource.emit(eventTypes.GENERATION_STARTED, type);
       const box = document.getElementById('send_textarea');
       if (type === 'normal' && box.value.trim()) { chat.push({ name: 'Del', is_user: true, mes: box.value, extra: { token_count: 9 } }); box.value = ''; await eventSource.emit(eventTypes.MESSAGE_SENT, chat.length - 1); }
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, window.slowMs || 120));
+      if (window.failNext) { window.failNext = false; await eventSource.emit(eventTypes.GENERATION_ENDED, chat.length); throw new Error('no answer'); }
       if (type === 'continue') { const m = chat[chat.length - 1]; m.mes += ' And then some.'; m.swipes[m.swipe_id] = m.mes; }
       else { const text = '[happy] Mmm, that is exactly what I hoped you would say.'; chat.push({ name: state.name2, is_user: false, mes: text, swipes: [text], swipe_id: 0, extra: { token_count: 17 } }); }
       await eventSource.emit(eventTypes.MESSAGE_RECEIVED, chat.length - 1);

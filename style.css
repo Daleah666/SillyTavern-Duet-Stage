@@ -1179,7 +1179,7 @@ body.st-duet-vn:not(.duet-stowed) #duet-banner {
 .dv-fig.is-empty figcaption { bottom: 14px; }
 #duet-scene.is-solo .dv-fig.r { left: auto; right: 18px; width: min(38vw, 520px); height: min(92vh, 960px); }
 body.duet-panel-open #duet-scene.is-solo .dv-fig.r { right: calc(var(--duet-panel-w, 0px) + 12px); }
-body.duet-calm .dv-fig .dv-stand img, body.duet-calm #duet-muse { animation: none; }
+body.duet-calm .dv-fig .dv-stand :is(img, video), body.duet-calm #duet-muse { animation: none; }
 
 /* the chat column: beside her when she is alone on stage, between the two when you are both there */
 #duet-log { bottom: calc(var(--duet-comp-h, 150px) + 66px); gap: 22px; padding: 16px 8px 8px; }
@@ -1421,21 +1421,23 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
 
 /* ---------- 0.7.0: her place on the stage ---------- */
 /* the old sway carried a -50% shift, so she jumped sideways whenever another animation took its place (Calm, or while she is replying) */
-@keyframes dv-sway { 0%, 100% { transform: rotate(-0.35deg); } 50% { transform: translateY(-8px) rotate(0.35deg); } }
-.dv-stand img { animation: dv-sway 5.2s ease-in-out infinite; }
+/* on her frame and not on the picture, so a glow from Custom CSS cannot switch it off and a new picture never jumps */
+@keyframes dv-sway { 0%, 100% { rotate: -0.35deg; translate: 0 0; } 50% { rotate: 0.35deg; translate: 0 -8px; } }
+.dv-stand { animation: dv-sway 5.2s ease-in-out infinite; }
+.dv-stand :is(img, video) { animation: none; }
 .dv-stand { position: absolute; inset: 0; container-type: size; transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1); }
 .dv-fig.is-turned .dv-stand { transform: scaleX(-1); }
-.dv-stand img,
-.dv-fig:not(.is-sprite) .dv-stand img { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: contain; object-position: center bottom; opacity: 1; transition: opacity 0.26s ease; }
-.dv-stand img.is-coming, .dv-stand img.is-leaving { opacity: 0 !important; }
+.dv-stand :is(img, video),
+.dv-fig:not(.is-sprite) .dv-stand :is(img, video) { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: contain; object-position: center bottom; opacity: 1; transition: opacity 0.26s ease; }
+.dv-stand :is(img, video).is-coming, .dv-stand :is(img, video).is-leaving { opacity: 0 !important; }
 /* a card portrait, not a cut-out: a framed picture instead of a cut-off figure */
-.dv-fig:not(.is-sprite) .dv-stand img { left: 50%; bottom: 9%; width: auto; height: auto; max-width: 82%; max-height: 72%; translate: -50% 0; border-radius: 24px; }
+.dv-fig:not(.is-sprite) .dv-stand :is(img, video) { left: 50%; bottom: 9%; width: auto; height: auto; max-width: 82%; max-height: 72%; translate: -50% 0; border-radius: 24px; }
 #duet-scene.is-habit .dv-fig.r.is-placed { transition: left 0.46s cubic-bezier(0.3, 1.2, 0.5, 1), width 0.4s ease, opacity 0.3s ease; }
 #duet-scene.is-habit .dv-fig.r.is-dragging { transition: none; }
 /* square stills and tall clips get the same height, so a new mood never changes her size */
-.dv-fig.is-placed.is-sprite .dv-stand img { height: min(100cqh, 104cqw); }
-.dv-fig.is-placed .dv-stand img { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
-.dv-fig.is-dragging .dv-stand img { cursor: grabbing; }
+.dv-fig.is-placed.is-sprite .dv-stand :is(img, video) { height: min(100cqh, 104cqw); }
+.dv-fig.is-placed .dv-stand :is(img, video) { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
+.dv-fig.is-dragging .dv-stand :is(img, video) { cursor: grabbing; }
 #duet-scene.is-habit .dv-fig.r.is-behind { opacity: 0.45; }
 #duet-scene.is-habit .dv-fig.r.is-behind.is-dragging { opacity: 0.85; }
 .dv-fig.is-placed figcaption { display: none; }
@@ -1445,7 +1447,7 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
 .dv-standbar span { margin-right: 4px; color: var(--muted); font: 500 0.72rem/1 var(--f-body); }
 #duet-vn .dv-standbar button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--glass2); color: var(--text); font-size: 1rem; line-height: 1; }
 #duet-vn .dv-standbar button:hover { background: var(--rc); color: #130a10; }
-@media (prefers-reduced-motion: reduce) { .dv-stand, .dv-stand img, #duet-scene.is-habit .dv-fig.r.is-placed { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dv-stand, .dv-stand :is(img, video), #duet-scene.is-habit .dv-fig.r.is-placed { transition: none; } }
 
 /* ---------- 0.7.0: You two ---------- */
 #duet-vn .dv-rel-now { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; border-radius: 16px; border: 1.5px solid var(--s); background: color-mix(in srgb, var(--s) 20%, var(--panel)); color: var(--text); }
@@ -1656,8 +1658,8 @@ body.st-duet-vn #ssp-info#ssp-info { left: var(--duet-notes-l, 0px) !important; 
 /* you */
 #duet-scene.is-habit.is-you .dv-fig.l { display: flex; left: calc(var(--gw) + 18px); bottom: 46px; width: var(--you-w); height: min(74%, calc(var(--you-w) * 1.8)); z-index: 1; cursor: pointer; pointer-events: auto; }
 #duet-scene.is-habit.is-you :is(#duet-log, #duet-composer, #duet-under) { left: calc(var(--gw) + var(--you-w) + 44px); }
-#duet-scene.is-you .dv-fig.l .dv-stand img { animation: none; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--lc) 40%, transparent)); }
-#duet-scene.is-you .dv-fig.l:not(.is-sprite) .dv-stand img { left: 0; bottom: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; translate: none; object-fit: cover; object-position: top; border: 1px solid color-mix(in srgb, var(--lc) 60%, var(--edge2)); border-radius: 22px; box-sizing: border-box; }
+#duet-scene.is-you .dv-fig.l .dv-stand :is(img, video) { animation: none; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--lc) 40%, transparent)); }
+#duet-scene.is-you .dv-fig.l:not(.is-sprite) .dv-stand :is(img, video) { left: 0; bottom: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; translate: none; object-fit: cover; object-position: top; border: 1px solid color-mix(in srgb, var(--lc) 60%, var(--edge2)); border-radius: 22px; box-sizing: border-box; }
 #duet-scene.is-you .dv-fig.l figcaption { display: block; left: 12px; right: auto; bottom: 12px; padding: 5px 12px; border-radius: 9px; background: var(--lc); color: #14180a; opacity: 1; font: 500 0.78rem/1.3 var(--f-head); }
 #duet-vn .dv-youcard { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 1px solid color-mix(in srgb, var(--lc, #c9f07a) 45%, var(--edge)); border-radius: 14px; background: color-mix(in srgb, var(--lc, #c9f07a) 8%, var(--box)); text-align: left; }
 .dv-youcard img { width: 44px; height: 58px; object-fit: cover; object-position: top; border-radius: 9px; }
@@ -1697,24 +1699,80 @@ body.st-duet-vn #ssp-info#ssp-info { left: var(--duet-notes-l, 0px) !important; 
 @media (prefers-reduced-motion: reduce) { .dv-caret > i, .dv-turn .wait i { animation: none; } }
 
 /* ---------- 0.9.0: her idle loop ---------- */
-@keyframes dv-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-6px); } }
-@keyframes dv-bouncy { 0%, 100% { transform: none; } 40% { transform: translateY(-11px) scale(0.985, 1.02); } 60% { transform: translateY(-11px); } 88% { transform: scale(1.02, 0.98); } }
-@keyframes dv-float { 0%, 100% { transform: none; } 50% { transform: translateY(-16px); } }
-.dv-fig[data-move="breathe"] .dv-stand img { animation: dv-breathe 4.6s ease-in-out infinite; }
-.dv-fig[data-move="bouncy"] .dv-stand img { animation: dv-bouncy 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; transform-origin: 50% 100%; }
-.dv-fig[data-move="float"] .dv-stand img { animation: dv-float 6s ease-in-out infinite; }
-.dv-fig[data-move="still"] .dv-stand img, body.duet-calm .dv-fig .dv-stand img { animation: none; }
+@keyframes dv-breathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes dv-bouncy { 0%, 100% { translate: 0 0; } 40%, 60% { translate: 0 -11px; } 88% { translate: 0 2px; } }
+@keyframes dv-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -16px; } }
+.dv-fig[data-move="breathe"] .dv-stand { animation: dv-breathe 4.6s ease-in-out infinite; }
+.dv-fig[data-move="bouncy"] .dv-stand { animation: dv-bouncy 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.dv-fig[data-move="float"] .dv-stand { animation: dv-float 6s ease-in-out infinite; }
+.dv-fig[data-move="still"] .dv-stand, body.duet-calm .dv-fig .dv-stand, #duet-scene.is-you .dv-fig.l .dv-stand { animation: none; }
 /* while you type she leans in to listen */
-.dv-stand { translate: 0 0; scale: 1; transform-origin: 50% 100%; transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1), translate 0.6s ease, scale 0.6s ease; }
-.dv-fig.is-listening .dv-stand { translate: 0 4px; scale: 1.025; }
+.dv-stand { scale: 1; transform-origin: 50% 100%; transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1), scale 0.6s ease; }
+.dv-fig.is-listening .dv-stand { scale: 1.025; }
 #duet-vn .dv-lbl { margin: 8px 0 4px; color: var(--muted); font: 600 0.78rem/1.2 var(--f-body); }
 .dv-picwrap { position: relative; }
 #duet-vn .dv-picwrap .dv-pic { width: 100%; }
 #duet-vn .dv-picwrap.is-out .dv-pic img { opacity: 0.35; }
 #duet-vn .dv-mix { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; padding: 0; border: 1px solid var(--edge2); border-radius: 50%; background: var(--box2); color: var(--muted); font-size: 0.95rem; line-height: 1; }
 #duet-vn .dv-mix[aria-pressed="true"] { background: var(--pink); color: var(--pink-ink); }
-@media (prefers-reduced-motion: reduce) { .dv-fig[data-move] .dv-stand img { animation: none; } .dv-stand { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dv-fig .dv-stand { animation: none !important; transition: none; } }
 
 /* ---------- 0.9.1: reply ideas ---------- */
 /* Choices keeps its sets for older lines; only the newest line's ideas are any use */
 #chat .mes:not(.last_mes) .st-choices-container, #chat .mes[is_user="true"] .st-choices-container { display: none !important; }
+
+/* ---------- 0.9.1: Her moves, the sign under her, and bars in plain words ---------- */
+#duet-vn .dv-sign { position: absolute; z-index: 4; left: 50%; bottom: 60px; translate: -50% 0; display: none; max-width: calc(100% - 16px); padding: 7px 14px; border-radius: 999px; background: var(--box2); border: 1px solid var(--edge2); color: var(--text); font: 600 0.8rem/1.3 var(--f-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; opacity: 0.85; }
+#duet-vn .dv-fig.is-placed .dv-sign:not([hidden]) { display: block; }
+#duet-vn .dv-sign:hover, #duet-vn .dv-sign:focus-visible { opacity: 1; border-color: var(--pink); }
+#duet-vn .dv-sign[data-state="held"] { opacity: 1; border-color: var(--gold); }
+#duet-vn .dv-picwrap .dv-pic video { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+#duet-vn .dv-picwrap .dv-pic img, #duet-vn .dv-picwrap .dv-pic video { object-fit: contain; object-position: center bottom; }
+.dv-picname { margin: 4px 2px 0; color: var(--text); font: 600 0.76rem/1.25 var(--f-body); overflow-wrap: anywhere; }
+#duet-vn .dv-mix.is-keep { right: auto; left: 4px; }
+.dv-now { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 9px 12px; border-radius: 12px; background: var(--glass); color: var(--text); font: 600 0.86rem/1.35 var(--f-body); }
+#duet-vn .dv-meter button { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--muted); text-align: left; }
+#duet-vn .dv-meter button:hover small, #duet-vn .dv-meter button:hover b { color: var(--text); }
+#duet-vn .dv-meter button span { min-width: 0; color: var(--text); font: 600 0.82rem/1.3 var(--f-body); }
+#duet-vn .dv-meter button small { display: block; color: var(--muted); font: 500 0.72rem/1.3 var(--f-body); }
+#duet-vn .dv-meter button b { flex: none; max-width: 46%; color: var(--m); font: 600 0.76rem/1.3 var(--f-body); text-align: right; }
+.dv-mean { grid-column: 1 / -1; display: grid; gap: 6px; margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--glass); }
+.dv-mean p { margin: 0; color: var(--text); font: 500 0.78rem/1.4 var(--f-body); }
+.dv-mean q { display: block; margin-top: 2px; color: var(--muted); font-style: italic; }
+.dv-mean ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dv-mean li { padding: 6px 8px; border-left: 3px solid var(--edge2); color: var(--text); font: 500 0.78rem/1.4 var(--f-body); }
+.dv-mean li.is-now { border-left-color: var(--m); background: color-mix(in srgb, var(--m) 14%, transparent); border-radius: 0 8px 8px 0; }
+.dv-mean b { display: block; color: var(--m) !important; font: 600 0.72rem/1.3 var(--f-body) !important; }
+
+/* ---------- 0.9.1: color and emoji in their lines ---------- */
+#duet-log .dv-turn .body :is(em, i) { color: color-mix(in oklab, var(--c) 72%, var(--text)); }
+#duet-log .dv-turn .body :is(strong, b) { display: inline; margin: 0; color: color-mix(in oklab, var(--c) 86%, var(--text)); font-size: inherit; }
+#duet-log .dv-turn .body q { color: var(--text); }
+#duet-log .dv-turn .body .dv-lean { color: color-mix(in oklab, var(--c) 48%, var(--gold)); font-weight: 700; }
+#duet-scene[data-tint="off"] #duet-log .dv-turn .body :is(em, i, strong, b) { color: inherit; }
+.dv-emo-in { font-style: normal; white-space: nowrap; }
+.dv-turn.them.is-typing .bubble { border-color: var(--c) !important; box-shadow: 0 0 30px -8px var(--c) !important; }
+.dv-turn.is-typing .dv-caret > span { color: color-mix(in oklab, var(--c) 60%, var(--gold)); opacity: 1; }
+
+/* ---------- 0.9.1: the working sign and auto-send, in the gap above the chat box ---------- */
+#duet-vn .dv-work { position: absolute; z-index: 8; left: 2px; right: 2px; bottom: calc(100% + 2px); display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; pointer-events: none; }
+#duet-vn .dv-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; box-sizing: border-box; padding: 3px 12px 3px 8px; border: 1px solid color-mix(in srgb, var(--rc) 55%, var(--edge)); border-radius: 999px; background: var(--box2); color: var(--text); font: 600 0.8rem/1.3 var(--f-body); pointer-events: auto; animation: dv-pill-in 0.2s ease-out; }
+#duet-vn .dv-pill b { font: inherit; }
+#duet-vn .dv-pill small { color: var(--muted); font: 500 0.74rem/1.3 var(--f-mono); }
+#duet-vn .dv-pill button { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; padding: 2px 10px; border: 0; border-radius: 999px; background: var(--glass2); color: var(--text); font: 600 0.78rem/1.3 var(--f-body); }
+#duet-vn .dv-pill button:hover { background: var(--rc); color: #130a10; }
+#duet-vn .dv-pill[data-state="helper"], #duet-vn .dv-pill[data-state="queued"] { border-color: var(--edge2); color: var(--muted); }
+#duet-vn .dv-pill[data-state="failed"], #duet-vn .dv-pill[data-state="count"] { border-color: var(--gold); padding-left: 10px; }
+.dv-pill i { flex: none; font-style: normal; }
+.dv-pill .bloom { position: relative; width: 18px; height: 18px; animation: dv-turn-round 3.2s linear infinite; }
+.dv-pill .bloom u { position: absolute; left: 7px; top: 1px; width: 4px; height: 8px; border-radius: 4px; background: var(--rc); transform-origin: 2px 8px; animation: dv-petal 1.2s ease-in-out infinite; }
+.dv-pill .bloom u:nth-child(2) { rotate: 60deg; animation-delay: 0.1s; } .dv-pill .bloom u:nth-child(3) { rotate: 120deg; animation-delay: 0.2s; }
+.dv-pill .bloom u:nth-child(4) { rotate: 180deg; animation-delay: 0.3s; } .dv-pill .bloom u:nth-child(5) { rotate: 240deg; animation-delay: 0.4s; } .dv-pill .bloom u:nth-child(6) { rotate: 300deg; animation-delay: 0.5s; }
+.dv-pill:is([data-state="helper"], [data-state="queued"]) .bloom u { background: var(--muted); }
+.dv-pill .dots { display: inline-flex; gap: 4px; padding: 0 2px; }
+.dv-pill .dots u { width: 6px; height: 6px; border-radius: 50%; background: var(--rc); animation: dv-dot 1.1s ease-in-out infinite; }
+.dv-pill .dots u:nth-child(2) { animation-delay: 0.15s; } .dv-pill .dots u:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dv-turn-round { to { transform: rotate(360deg); } }
+@keyframes dv-petal { 50% { scale: 1 0.5; opacity: 0.45; } }
+@keyframes dv-pill-in { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .dv-pill, .dv-pill .bloom, .dv-pill .bloom u, .dv-pill .dots u { animation: none !important; } }

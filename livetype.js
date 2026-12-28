@@ -5,16 +5,23 @@
  */
 
 export const STYLES = {
-    shy: { label: 'Shy', cps: 30, typo: 0.1, draft: 0.85, wait: 1.5, drafts: ['i just', 'um, so', 'maybe we', 'sorry, i', 'you could'], emoji: ['🥺', '👉👈', '😳', '🙈'] },
-    bratty: { label: 'Bratty', cps: 58, typo: 0.3, draft: 0.5, wait: 0.7, drafts: ['ugh, fine', 'no, wait', 'excuse me', 'whatever', 'make me'], emoji: ['🙄', '💅', '😏', '😝'] },
-    bubbly: { label: 'Bubbly', cps: 52, typo: 0.42, draft: 0.45, wait: 0.8, drafts: ['omg', 'wait wait', 'okay so like', 'hehe', 'babe'], emoji: ['💕', '🤭', '✨', '😋'] },
-    cool: { label: 'Cool', cps: 40, typo: 0.03, draft: 0.4, wait: 1.25, drafts: ['Perhaps', 'I suppose', 'No.', 'Listen'], emoji: ['😌', '🖤', '🥂'] },
-    easy: { label: 'Easygoing', cps: 44, typo: 0.2, draft: 0.4, wait: 1, drafts: ['well', 'i mean', 'so', 'okay'], emoji: ['😊', '💗', '😄'] },
+    shy: { label: 'Shy', cps: 30, typo: 0.1, draft: 0.85, wait: 1.5, drafts: ['i just', 'um, so', 'maybe we', 'sorry, i', 'you could'], emoji: ['🥺', '👉👈', '😳', '🙈', '💗', '☁️'] },
+    bratty: { label: 'Bratty', cps: 58, typo: 0.3, draft: 0.5, wait: 0.7, drafts: ['ugh, fine', 'no, wait', 'excuse me', 'whatever', 'make me'], emoji: ['🙄', '💅', '😏', '😝', '👑', '🔥'] },
+    bubbly: { label: 'Bubbly', cps: 52, typo: 0.42, draft: 0.45, wait: 0.8, drafts: ['omg', 'wait wait', 'okay so like', 'hehe', 'babe'], emoji: ['💕', '🤭', '✨', '😋', '🎀', '🫶', '🍭'] },
+    cool: { label: 'Cool', cps: 40, typo: 0.03, draft: 0.4, wait: 1.25, drafts: ['Perhaps', 'I suppose', 'No.', 'Listen'], emoji: ['😌', '🖤', '🥂', '🌙'] },
+    easy: { label: 'Easygoing', cps: 44, typo: 0.2, draft: 0.4, wait: 1, drafts: ['well', 'i mean', 'so', 'okay'], emoji: ['😊', '💗', '😄', '✨', '🌸'] },
 };
 const MOOD_EMOJI = {
-    happy: ['😊', '💕', '😄'], flirty: ['😘', '😏', '💋'], smug: ['😏', '💅', '😌'], shy: ['🥺', '🙈', '☺️'], flustered: ['😳', '🙈', '💓'],
-    sad: ['🥺', '💔'], angry: ['😤', '🙄'], surprised: ['😮', '👀'], curious: ['👀', '🤔'], thinking: ['🤔', '💭'], tired: ['😴', '🥱'],
+    happy: ['😊', '💕', '😄', '🥰', '✨', '🎉'], flirty: ['😘', '😏', '💋', '😉', '🔥', '💖'], smug: ['😏', '💅', '😌', '👑', '😼'], shy: ['🥺', '🙈', '☺️', '👉👈', '💗'], flustered: ['😳', '🙈', '💓', '🫣', '🥵'],
+    sad: ['🥺', '💔', '😢', '🌧️'], angry: ['😤', '🙄', '💢', '😾'], surprised: ['😮', '👀', '😱', '❗'], curious: ['👀', '🤔', '🔎', '❓'], thinking: ['🤔', '💭', '🧐'], tired: ['😴', '🥱', '💤', '🛏️'],
 };
+/* what a sentence is about gives it a fitting emoji before her mood does */
+const TOPICS = [
+    [/\bkiss\w*|\blips\b/i, '💋'], [/\blove\b|\bheart\b/i, '💗'], [/\bgiggl\w*|\blaugh\w*|\bhehe|\bhaha/i, '🤭'], [/\bblush\w*/i, '☺️'], [/\bwink\w*/i, '😉'], [/\bhug\w*|\bcuddl\w*|\bhold me\b/i, '🤗'],
+    [/\bcoffee\b|\btea\b/i, '☕'], [/\bbreakfast\b|\bpancake\w*/i, '🥞'], [/\bwine\b|\bdrinks?\b/i, '🍷'], [/\bcake\b|\bsweet\w*|\bcandy\b/i, '🍰'], [/\bpizza\b/i, '🍕'], [/\bhot\b|\bburn\w*/i, '🔥'],
+    [/\bsleep\w*|\bbed\b|\bpillow\w*/i, '🛏️'], [/\bnight\b|\bmoon\b/i, '🌙'], [/\bmorning\b|\bsun\w*/i, '☀️'], [/\brain\w*/i, '🌧️'], [/\bmusic\b|\bsong\b|\bdanc\w*/i, '🎶'], [/\bphone\b|\btext(ed|ing)?\b/i, '📱'],
+    [/\bmoney\b|\bpay\b|\bbuy\b/i, '💸'], [/\bshop\w*|\bdress\b/i, '🛍️'], [/\bheels?\b/i, '👠'], [/\bnails?\b/i, '💅'], [/\bbunn\w+/i, '🐰'], [/\bcats?\b|\bkitt\w+/i, '🐱'], [/\bgame\w*|\bplay\b/i, '🎮'], [/\bsecret\w*/i, '🤫'], [/\bpromis\w*/i, '🤞'],
+];
 const TRAITS = [
     ['shy', /\b(shy|timid|nervous|bashful|anxious|soft[- ]spoken|insecure|meek|flustered|blush\w*)\b/gi],
     ['bratty', /\b(brat\w*|sass\w*|bossy|smug|dominant|teas\w*|mean|sarcastic|spoiled|demanding|stubborn)\b/gi],
@@ -40,10 +47,54 @@ export function emojiFor(text, mood, style) {
     const t = String(text || '');
     if (!t.trim() || hasEmoji(t.slice(-60))) return '';
     const r = dice(`${t}|emoji`);
-    if (r() > (style === 'cool' ? 0.3 : style === 'easy' ? 0.55 : 0.8)) return '';
+    if (r() > (style === 'cool' ? 0.5 : style === 'easy' ? 0.8 : 0.95)) return '';
     const pool = MOOD_EMOJI[mood] || STYLES[style]?.emoji || STYLES.easy.emoji;
     return pool[Math.floor(r() * pool.length)];
 }
+
+/* Runs fn over the words of a finished line, never inside its tags or a code block */
+function overText(html, fn) {
+    let skip = 0;
+    return String(html).split(/(<[^>]+>)/).map((part) => {
+        if (part.startsWith('<')) {
+            if (/^<(pre|code|style|script|button|a)\b/i.test(part)) skip += 1;
+            else if (/^<\/(pre|code|style|script|button|a)\b/i.test(part)) skip = Math.max(0, skip - 1);
+            return part;
+        }
+        return skip || !part ? part : fn(part);
+    }).join('');
+}
+
+const AMOUNT = { some: [0.3, 2, 90], lots: [0.72, 6, 45] };
+/* Emoji between her sentences. Display only: the saved line never holds them. The same sentence always gets the same one, so they
+   stay put while the text is still coming in, and only a finished sentence with more after it gets one */
+export function sprinkle(html, { mood = '', style = 'easy', amount = 'lots' } = {}) {
+    const [odds, most, gap] = AMOUNT[amount] || [0, 0, 0];
+    if (!most) return html;
+    let used = 0;
+    let far = 0;
+    let past = '';
+    return overText(html, (part) => part.replace(/[^.!?…]*[.!?…]+["”'’]?(?=\s+\S)|[^.!?…]+|[.!?…]+/g, (bit) => {
+        far += bit.length;
+        if (!/[.!?…]["”'’]?$/.test(bit) || used >= most || far < gap || hasEmoji(bit)) return bit;
+        const r = dice(`${bit.trim()}|mid`);
+        if (r() > odds * (style === 'cool' ? 0.6 : 1)) return bit;
+        const about = TOPICS.find(([re]) => re.test(bit))?.[1];
+        const pool = (MOOD_EMOJI[mood] || STYLES[style]?.emoji || STYLES.easy.emoji).filter((e) => e !== past);
+        past = about && about !== past ? about : pool[Math.floor(r() * pool.length)];
+        used += 1;
+        far = 0;
+        return `${bit}<span class="dv-emo-in" aria-hidden="true"> ${past}</span>`;
+    }));
+}
+
+/* words she leans on, like "sooo" and "NEVER", take her color */
+export function tint(html) {
+    return overText(html, (part) => part.replace(/(?<![\p{L}&#;])(?:\p{Lu}{3,}|\p{L}*(\p{L})\1{2,}\p{L}*)(?![\p{L};])/gu, (w) => `<span class="dv-lean">${w}</span>`));
+}
+
+const EMOJI = /^\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*/u;
+const leadEmoji = (t) => t.match(EMOJI)?.[0] || '';
 
 export function typoOf(word, r) {
     if (!/^[\p{L}]{5,}$/u.test(word)) return '';
@@ -135,7 +186,19 @@ export function makeTypist(env) {
         }
         /* past the show, the rest flows: fast enough to catch up in about a second and a half */
         const done = s.n - s.from;
-        if (done > SHOW) { s.n += Math.max(6, Math.ceil((text.length - s.n) / 45)); return 33; }
+        if (done > SHOW) { s.n += Math.max(6, Math.ceil((text.length - s.n) / 45)); if (/[\uDC00-\uDFFF]/.test(text[s.n] || '')) s.n += 1; return 33; }
+        const pic = leadEmoji(text.slice(s.n, s.n + 14));
+        if (pic) {
+            /* she tries one emoji, takes it back and picks another */
+            const other = STYLES[s.style].emoji.find((e) => e !== pic);
+            if (other && s.swapAt !== s.n && s.r() < 0.5) {
+                s.swapAt = s.n;
+                s.todo = [['add', other], ['wait', 440 * style.wait], ...[...other].map(() => ['del']), ['wait', 160]];
+                return 0;
+            }
+            s.n += pic.length;
+            return 240 * style.wait;
+        }
         const wordAt = (s.n === 0 || /\s|["“*(]/.test(text[s.n - 1])) && /[\p{L}]/u.test(text[s.n]);
         if (wordAt && s.gags < GAGS && s.n >= s.next) {
             const word = text.slice(s.n).match(/^[\p{L}'’]+/u)?.[0] || '';
@@ -157,7 +220,7 @@ export function makeTypist(env) {
             }
         }
         const c = text[s.n];
-        s.n += 1;
+        s.n += text.codePointAt(s.n) > 0xFFFF ? 2 : 1;
         if (/[.!?…]/.test(c) && /\s/.test(text[s.n] || ' ')) return 300 * style.wait;
         if (c === '\n') return 200 * style.wait;
         if (c === ',') return 130 * style.wait;
@@ -179,7 +242,7 @@ export function makeTypist(env) {
         get live() { return !!s; },
         begin(el, { from = 0, style = 'easy', seed = '', emoji = '' }) {
             finish();
-            s = { n: from, from, style, r: dice(seed), draft: '', todo: [['wait', 160]], gags: 0, next: 0, ended: false, emoji, said: false };
+            s = { n: from, from, style, r: dice(seed), draft: '', todo: [['wait', 160]], gags: 0, next: 0, ended: false, emoji, said: false, swapAt: -1 };
             this.attach(el);
             clearTimeout(timer);
             timer = setTimeout(tick, 60);

@@ -1,3 +1,5 @@
+import { clearVideo, moveName, newVideos, signOf } from '../moves.js';
+import { meterHTML, metersNote, nowOf } from '../meters.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { freeSpans, planStand } from '../stand.js';
@@ -5,8 +7,9 @@ import { relOf, relPrompt, statusFromBars, statusFromWords } from '../bond.js';
 import { foldersOf, folderPrefs, hex, makeFolder, takeOut, tidyIdeas, unfold } from '../castfolders.js';
 import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js';
 import { plainTopic, softenPrompt } from '../backstage.js';
-import { dice, emojiFor, styleFor, typoOf } from '../livetype.js';
-import { dwell, loopPrefs, makeIdle, mixFor, nextClip } from '../idle.js';
+import { dice, emojiFor, sprinkle, styleFor, tint, typoOf } from '../livetype.js';
+import { autoPrefs, cameBack, makeAutoSend, workingOf } from '../working.js';
+import { dwell, loopPrefs, makeIdle, mixFor, movesIn, nextClip } from '../idle.js';
 import { choiceIdeas, cleanIdeas, isStuck } from '../ideas.js';
 import { planYou } from '../stand.js';
 import { planRoom } from '../windows.js';
@@ -209,4 +212,93 @@ test('reply ideas: no stuck lines, no repeats, only for her newest line', () => 
     assert.deepEqual(choiceIdeas(ctx), ['new one']);
     ctx.chat.push({ is_user: true, mes: 'd' });
     assert.deepEqual(choiceIdeas(ctx), []);
+});
+
+test('only pictures that really move count as idles, and a still expression is short', () => {
+    const file = (head, at20 = 0) => { const b = new Uint8Array(64); [...head].forEach((c, i) => { b[i] = c.charCodeAt(0); }); if (at20) b[20] = at20; return b; };
+    assert.equal(movesIn(file('GIF89a')), true);
+    assert.equal(movesIn(file('RIFF\0\0\0\0WEBPVP8X', 0x12)), true);
+    assert.equal(movesIn(file('RIFF\0\0\0\0WEBPVP8X', 0x10)), false);
+    assert.equal(movesIn(file('RIFF\0\0\0\0WEBPVP8 ')), false);
+    assert.equal(movesIn(file('\x89PNG....IHDR')), false);
+    assert.equal(movesIn(file('<svg')), null);
+    let t = 0;
+    const me = makeIdle({ now: () => t, rnd: () => 0 });
+    me.meet('b.png'); me.feel({ count: 1, look: '|anger', stay: 14 });
+    me.brief(4500); t = 3000; me.brief(4500); me.hold(); t = 5000; me.tick();
+    assert.equal(me.phase(), 'rest');
+    me.feel({ count: 2, look: '|joy', stay: 14 }); t = 15000; assert.equal(me.phase(), 'feel');
+});
+
+test('her moves: plain names, twins counted once, see-through videos only, and an honest sign', () => {
+    const feel = new Set(['joy', 'desire']);
+    assert.equal(moveName('/c/b/desire-come-here-idle.gif', feel), 'Come here');
+    assert.equal(moveName('/user/images/Hypno/hypno-kiss.webm', feel, 'Hypno'), 'Kiss');
+    assert.equal(moveName('/c/b/neutral-idle.webp', feel), 'Neutral');
+    assert.deepEqual(newVideos(['arms-up.webm', 'hand-behind-head.webm', 'loop.webm'], ['joy-arms-up-idle.webp', 'neutral-idle.webp']), ['hand-behind-head.webm', 'loop.webm']);
+    assert.equal(clearVideo(new Uint8Array([1, 0x53, 0xC0, 0x81, 1, 9])), true);
+    assert.equal(clearVideo(new Uint8Array([1, 0x53, 0xC0, 0x81, 0, 9])), false);
+    const base = { moves: 5, loops: true, name: 'Kiss' };
+    assert.deepEqual(signOf({ ...base, pic: '/a.webm', calm: true }), ['moving', '🟢 Moving · Kiss · calm']);
+    assert.equal(signOf({ ...base, pic: '', pinned: true })[0], 'held');
+    assert.equal(signOf({ ...base, pic: '', loops: false })[0], 'held');
+    assert.equal(signOf({ ...base, pic: '', moves: 0 })[0], 'none');
+    assert.equal(signOf({ ...base, pic: '' })[0], 'feel');
+});
+
+test('every bar says what it is, how she feels and what moves it', () => {
+    const esc = (s) => String(s);
+    for (const k of ['aff', 'trust', 'spark', 'comfort', 'jeal', 'energy']) for (const v of [0, 30, 50, 70, 100]) {
+        assert.ok(nowOf(k, v));
+        assert.match(meterHTML({ k, value: v, color: '#fff', open: true, esc }), /Low.*Middle.*High.*Goes up.*Goes down/s);
+    }
+    assert.match(metersNote({ scoring: false, stage: 'Friendly' }), /move only when you set them/);
+});
+
+test('emoji and color are added around her words, never in tags, code or the words themselves', () => {
+    const line = '<p><em>She leans in and smiles at you.</em> Come here and kiss me before the coffee gets cold, please. I have waited sooo long for this. <code>a. b. c.</code> NEVER leave.</p>';
+    const out = sprinkle(line, { mood: 'flirty', style: 'bubbly', amount: 'lots' });
+    assert.equal(out.replace(/<span class="dv-emo-in"[^>]*>[^<]*<\/span>/g, ''), line);
+    assert.equal(sprinkle(line, { mood: 'flirty', amount: 'none' }), line);
+    assert.equal(out, sprinkle(line, { mood: 'flirty', style: 'bubbly', amount: 'lots' }));
+    const t = tint('<p title="LOUD">I waited sooo long &hellip; NEVER leave. <pre>ABC</pre></p>');
+    assert.equal((t.match(/dv-lean/g) || []).length, 2);
+    assert.match(t, /title="LOUD"/);
+    /* text that is still coming in keeps the emoji it already has */
+    const full = 'Come here and kiss me before the coffee gets cold, please. I have been waiting all morning for this one moment. Tell me everything about your long day, love. ';
+    const whole = sprinkle(full, { mood: 'happy', style: 'bubbly' });
+    for (let i = 60; i < full.length; i += 13) { const part = sprinkle(full.slice(0, i), { mood: 'happy', style: 'bubbly' }); const keep = part.lastIndexOf('</span>'); if (keep > 0) assert.ok(whole.startsWith(part.slice(0, keep))); }
+});
+
+test('the working sign follows the real state', () => {
+    assert.equal(workingOf({}), null);
+    assert.equal(workingOf({ main: true, name: 'Bambi' })[0], 'thinking');
+    assert.equal(workingOf({ main: true, text: true })[0], 'typing');
+    assert.equal(workingOf({ quiet: true, what: 'Reading the scene' })[1], 'Reading the scene');
+    assert.equal(workingOf({ fail: { type: 'normal' }, quiet: true })[0], 'failed');
+    assert.equal(workingOf({ fail: { type: 'normal' }, main: true })[0], 'thinking');
+    const you = { is_user: true, mes: 'hi' };
+    const her = (mes, swipe_id = 0) => ({ mes, swipe_id });
+    assert.equal(cameBack({ n: 1, text: 'a' }, [her('a'), you], 'normal'), false);
+    assert.equal(cameBack({ n: 1, text: 'a' }, [her('a'), you, her('b')], 'normal'), true);
+    assert.equal(cameBack({ n: 1, text: 'a' }, [her('a')], 'continue'), false);
+    assert.equal(cameBack({ n: 1, text: '...', sid: 2 }, [her('old', 1)], 'swipe'), false);
+    assert.equal(cameBack({ n: 1, text: '...', sid: 2 }, [her('new', 2)], 'swipe'), true);
+    assert.equal(cameBack({ n: 1, text: 'a' }, [you], 'impersonate'), true);
+});
+
+test('auto-send: off by default, one time, and never while you are busy elsewhere', () => {
+    assert.deepEqual(autoPrefs(), { on: false, secs: 60, asked: false });
+    let t = 0;
+    const a = makeAutoSend({ now: () => t });
+    const f = (o) => a.look({ on: true, secs: 60, text: 'hello', busy: false, hidden: false, listening: false, ...o });
+    assert.equal(f(), null, 'text nobody typed just now stays');
+    a.poke(true); t = 55000; assert.equal(f(), 5);
+    a.poke(); assert.equal(f(), 60);
+    t += 50000; assert.equal(f({ hidden: true }), null); assert.equal(f(), 60, 'back from another tab: the wait starts again');
+    t += 50000; assert.equal(f({ busy: true }), null); assert.equal(f(), 60);
+    t += 60000; assert.equal(f({ text: '/go Bambi' }), null, 'commands are never sent by themselves');
+    assert.equal(f(), 0); assert.equal(f(), null, 'only once');
+    a.poke(true); a.cancel(); t += 99000; assert.equal(f(), null);
+    a.poke(true); assert.equal(f({ text: ' ' }), null); t += 99000; assert.equal(f(), null);
 });

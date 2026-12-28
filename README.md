@@ -71,7 +71,7 @@ The game panel follows the chat. Four notes: **Scene** (where you are and what i
 The first of four small pieces that bring the Duet Staging page's look here (next: a strip for SillyTavern's own icons, the chat card, the sidebar). `chatbox.js` holds the buttons and their one pop-up; settings live in `box`.
 
 - **In the row:** her pictures (the Library), background (SillyTavern's own list, only shown behind her on the stage), voice, look (text size, bubbles, glow), tall or short chat, tuck away. In a box under 830px they sit behind ⋯.
-- **In the top bar:** show or hide the info panel. **Under the box:** Idle pose, saved per character in `box.idle`.
+- **In the top bar:** show or hide the info panel. **Under the box:** Her moves (`data-pop="idle"`), her kept clip saved per character in `box.idle`.
 - **Token meter:** her card, the chat and the memory against SillyTavern's context size. SillyTavern's own token counts where it has them, else characters / 3.8, so it is an estimate; lorebooks are not in it.
 - **Voice** is the browser's own reader. Nothing is sent anywhere by this extension, though some browser voices are online ones. Reading every new line is off until switched on.
 
@@ -87,9 +87,18 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 
 `ideas.js`. The row above the chat box shows the ideas SillyTavern-Choices made for her newest line, or your own from ✨. Sets for older lines, stuck lines ("la lala la lala") and lines you already said are left out. Background asks run one at a time, because two at once shorten each other's answers and make SillyTavern drop a Send. A *Send selected* that was dropped is pressed again when the AI is free. What Choices saved on the chat is only read; its send template loses its backticks.
 
+## Her moves and the bars (0.9.1)
+
+- **Her moves** (`moves.js`). Every moving clip she has, playing small, with its name taken from the file. A tap plays it on stage for 20 seconds, ✓ keeps it in her loop, 📌 keeps only that one. Videos in her gallery folder (`user/images/<name>`) join when they have a see-through background (read from the WebM header) and no clip in her sprite folder shares a word with them, since most are twins.
+- **The working sign** (`working.js`). Above the chat box: thinking, typing, helper busy, or *That didn't work. Tap to try again*. It reads SillyTavern's start and end events, its Stop button and the text that came in. A run that ends without a line counts as failed, and trying again never sends your line twice. A Send during a background ask waits for it.
+- **Auto-send** (⏱, off until switched on). Text you typed and left alone sends itself after the wait you set, with a countdown for the last 10 seconds. Another tab, a reply under way, the microphone or an empty box holds it. Commands that start with / are never sent by themselves.
+- **Emoji and color in their lines** (`livetype.js`: `sprinkle`, `tint`; under ✦ Look). Display only.
+- **The sign under her** says whether she is moving and which clip plays, or what holds her still. A tap opens Her moves or lifts the hold.
+- **The bars** (`meters.js`). Plain names, one sentence each on what you would notice right now, and on a tap low, middle and high with a sample line, and what raises or lowers it. The numbers stay Card Creator's: with *Score every reply* on, the AI moves affection, trust, spark, comfort and jealousy by up to 5 for each of your lines. Energy only goes down by itself.
+
 ## Her idle loop (0.9.0)
 
-Between messages she plays her own moving clips (gif, webp, apng), one after another, and never the same one twice in a row. Her line's expression, or a tap on her, takes over for a moment and then she returns to the loop. The timing follows Duet Staging's idle rotation. After a sad or angry line she keeps to her calm clips. Characters without moving clips keep their stills with a soft movement. A clip that has been moved away is skipped. No file is changed. Everything is under Idle pose in the chat box tools, and Calm holds one still pose.
+Between messages she plays her own moving clips (gif, webp, apng), one after another, and never the same one twice in a row. Her line's expression, or a tap on her, takes over for a moment and then she returns to the loop. The timing follows Duet Staging's idle rotation. After a sad or angry line she keeps to her calm clips. Characters without moving clips keep their stills with a soft movement. Someone with moving clips never rests on a still: whether a file really moves is read from its first bytes, a feeling takes her own moving clip, then one with the same mood, and only then a still, for a few seconds. A clip that has been moved away is skipped. No file is changed. Everything is under Her moves in the chat box tools, and Calm keeps one gentle clip going.
 
 ## She types live, and the mechanics stay hidden (0.8.0)
 

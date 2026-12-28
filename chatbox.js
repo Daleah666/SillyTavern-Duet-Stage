@@ -5,6 +5,8 @@
  */
 
 import { MOVES, PACES, bare, isMoving, loopPrefs } from './idle.js';
+import { isVideo } from './moves.js';
+import { AUTO_MIN, autoPrefs } from './working.js';
 
 export const TOOL_ICONS = {
     brush: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3-3z"/><path d="M9 11.8c-2.2 0-4 1.8-4 4 0 1.4-.6 2.5-2 3.2 1 .6 2.3 1 3.6 1 3 0 5.4-2.3 5.4-5.2z"/></svg>',
@@ -87,7 +89,8 @@ export function boxPrefs(s) {
     if (typeof b.bg !== 'string') b.bg = '';
     b.bgA = Math.min(1, Math.max(0.1, Number(b.bgA) || 0.42));
     if (!b.typing || typeof b.typing !== 'object') b.typing = {};
-    b.typing = { on: b.typing.on !== false, speed: Math.min(3, Math.max(0.5, Number(b.typing.speed) || 1)), style: String(b.typing.style || '') };
+    b.typing = { on: b.typing.on !== false, speed: Math.min(3, Math.max(0.5, Number(b.typing.speed) || 1)), style: String(b.typing.style || ''), emoji: ['none', 'some', 'lots'].includes(b.typing.emoji) ? b.typing.emoji : 'lots', color: b.typing.color !== false };
+    b.autosend = autoPrefs(b.autosend);
     if (!b.idle || typeof b.idle !== 'object') b.idle = {};
     loopPrefs(b);
     return b;
@@ -97,7 +100,7 @@ export function boxPrefs(s) {
 
 const pressed = (on) => `aria-pressed="${!!on}"`;
 
-export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out = [], thumb }) {
+export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out = [], now = '', sign = '', thumb }) {
     const head = (t) => `<header><b>${t}</b><button type="button" data-act="pop-close" aria-label="Close">✕</button></header>`;
     if (kind === 'voice') {
         if (!canSpeak()) return `${head('♪ Voice')}<p class="dv-note">This browser has no voices to read with.</p>`;
@@ -114,7 +117,15 @@ export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out
 <label class="check"><input type="checkbox" data-box="glow" ${box.glow ? 'checked' : ''}> Pink glow around her</label>
 <label class="check"><input type="checkbox" data-box="typeOn" ${box.typing.on ? 'checked' : ''}> ⌨️ She types live: pauses, deletes, fixes typos</label>
 <label>Typing speed<input type="range" data-box="typeSpeed" min="0.5" max="3" step="0.25" value="${box.typing.speed}"></label>
-<label>She types<select data-box="typeStyle"><option value="">From her card</option>${Object.entries(STYLES).map(([k, v]) => `<option value="${k}" ${box.typing.style === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>`;
+<label>She types<select data-box="typeStyle"><option value="">From her card</option>${Object.entries(STYLES).map(([k, v]) => `<option value="${k}" ${box.typing.style === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
+<p class="dv-lbl">Emoji in their lines</p><div class="dv-seg" role="group" aria-label="Emoji in their lines">${[['none', 'None'], ['some', 'A few'], ['lots', 'Lots']].map(([k, l]) => `<button type="button" data-act="look-emoji" data-k="${k}" ${pressed(box.typing.emoji === k)}>${l}</button>`).join('')}</div>
+<label class="check"><input type="checkbox" data-box="typeColor" ${box.typing.color ? 'checked' : ''}> 🎨 Actions, thoughts and big words in their own color</label>`;
+    }
+    if (kind === 'send') {
+        const a = box.autosend;
+        return `${head('⏱️ Send by itself')}<label class="check"><input type="checkbox" data-box="autoSend" ${a.on ? 'checked' : ''}> Send my text when I leave it alone</label>
+<label>Wait<input type="range" data-box="autoSecs" min="${AUTO_MIN}" max="180" step="10" value="${a.secs}"><b id="duet-auto-secs">${a.secs} s</b></label>
+<p class="dv-note">You see a countdown for the last 10 seconds and can cancel. Any key, click or word you say starts the wait again. Each message uses your credits.</p>`;
     }
     if (kind === 'bg') {
         const tiles = bgs === null ? '<p class="dv-note">Getting your backgrounds…</p>' : bgs.map((f) => `<button type="button" class="dv-pic wide" data-act="bg-pick" data-file="${esc(f)}" ${pressed(box.bg === f)} title="${esc(f)}"><img alt="" loading="lazy" src="${esc(thumb(f))}"></button>`).join('') || '<p class="dv-note">SillyTavern has no backgrounds yet.</p>';
@@ -123,17 +134,22 @@ export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out
     if (kind === 'idle') {
         const l = box.loop;
         const seg = (act, now, all, name) => `<div class="dv-seg" role="group" aria-label="${name}">${all.map(([k, t]) => `<button type="button" data-act="${act}" data-k="${k}" ${pressed(now === k)}>${t}</button>`).join('')}</div>`;
-        const tiles = idles === null ? '<p class="dv-note">Getting her pictures…</p>' : idles.map((s) => {
+        const tiles = idles === null ? '<p class="dv-note">Getting her moves…</p>' : idles.map((s) => {
             const p = bare(s.path);
             const off = out.includes(p);
-            const mix = l.on && isMoving(p) ? `<button type="button" class="dv-mix" data-act="loop-out" data-path="${esc(p)}" ${pressed(!off)} aria-label="${off ? 'Put this clip back in her loop' : 'Leave this clip out of her loop'}" title="${off ? 'Put it back in her loop' : 'Leave it out of her loop'}">${off ? '＋' : '✓'}</button>` : '';
-            return `<div class="dv-picwrap${off ? ' is-out' : ''}"><button type="button" class="dv-pic" data-act="idle-pick" data-path="${esc(p)}" ${pressed(idle === p)} title="Keep her in this pose"><img alt="" loading="lazy" src="${esc(s.path)}"></button>${mix}</div>`;
-        }).join('');
-        return `${head('Idle pose')}<label class="check"><input type="checkbox" data-box="loopOn" ${l.on ? 'checked' : ''}> 🔁 Moving idles are her default loop</label>
+            const moves = isMoving(p);
+            const film = isVideo(p) ? `<video muted loop autoplay playsinline preload="metadata" src="${esc(s.path)}"></video>` : `<img alt="" loading="lazy" src="${esc(s.path)}">`;
+            const mix = l.on && moves ? `<button type="button" class="dv-mix" data-act="loop-out" data-path="${esc(p)}" ${pressed(!off)} aria-label="${off ? 'Put this move back in her loop' : 'Leave this move out of her loop'}" data-duet-tip="${off ? 'Put it back in her loop' : 'In her loop. Tap to leave it out'}">${off ? '＋' : '✓'}</button>` : '';
+            const keep = `<button type="button" class="dv-mix is-keep" data-act="idle-pick" data-path="${idle === p ? '' : esc(p)}" ${pressed(idle === p)} aria-label="${idle === p ? 'Stop keeping this one' : 'Keep only this one'}" data-duet-tip="${idle === p ? 'She keeps this one. Tap to let her change' : 'Keep only this one between feelings'}">📌</button>`;
+            return `<div class="dv-picwrap${off ? ' is-out' : ''}"><button type="button" class="dv-pic" data-act="move-play" data-path="${esc(p)}" ${pressed(now === p)} data-duet-tip="Play it on stage now">${film}</button>${keep}${mix}<p class="dv-picname">${esc(s.name || '')}</p></div>`;
+        }).join('') || '<p class="dv-note">She has no pictures to pick from yet.</p>';
+        return `${head('🎬 Her moves')}<p class="dv-now">${esc(sign || '')}</p>
+<p class="dv-note">Tap one to play it on stage now. ✓ is in her loop, 📌 keeps only that one.</p>
+<div class="dv-pics">${tiles}</div>
+<label class="check"><input type="checkbox" data-box="loopOn" ${l.on ? 'checked' : ''}> 🔁 Moving clips are her default loop</label>
 ${l.on ? `<p class="dv-lbl">Next clip</p>${seg('loop-pace', l.pace, Object.entries(PACES).map(([k, v]) => [k, v[0]]), 'How often she changes clip')}
 <label>A feeling stays<input type="range" data-box="loopStay" min="4" max="60" step="2" value="${l.stay}"></label>` : ''}
-<p class="dv-lbl">How she moves</p>${seg('loop-move', l.move, Object.entries(MOVES), 'How she moves')}
-<p class="dv-note">Tap a picture to keep her in it. ✓ means it's in her loop.</p><div class="dv-pics"><button type="button" class="dv-pic" data-act="idle-pick" data-path="" ${pressed(!idle)}><b>🔄 Auto</b></button>${tiles}</div>`;
+<p class="dv-lbl">Extra movement</p>${seg('loop-move', l.move, Object.entries(MOVES), 'Extra movement')}`;
     }
     if (kind === 'size') {
         const line = (icon, l, n, c) => `<div class="dv-size" style="--k:${c}"><span>${icon} ${l}</span><b>${short(n)}</b><i><s style="width:${size.total ? Math.min(100, Math.round((n / Math.max(size.limit, size.total)) * 100)) : 0}%"></s></i></div>`;

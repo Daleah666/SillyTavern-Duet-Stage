@@ -17,7 +17,7 @@ const bare = (url) => String(url || '').split('?')[0];
 /* true when all four corners are filled in, so the picture would show as a square on the stage */
 export async function isBoxed(url) {
     const key = bare(url);
-    if (!key) return false;
+    if (!key || /\.(webm|mp4|m4v)$/i.test(key)) return false;      /* only see-through videos get this far */
     if (boxed.has(key)) return boxed.get(key);
     const answer = await new Promise((done) => {
         const img = new Image();
@@ -77,14 +77,15 @@ export function showPicture(fig, { url, name, sprite, idle, fallback, gone }) {
     };
     if (fig.dataset.pic === want) { flags(); return; }
     fig.dataset.pic = want;
-    const old = [...stand.querySelectorAll('img')];
+    const old = [...stand.querySelectorAll('img, video')];
     const drop = () => old.forEach((img) => {
         img.classList.add('is-leaving');
         setTimeout(() => img.remove(), FADE);
     });
     if (!url) { drop(); flags(); return; }
-    const img = document.createElement('img');
-    img.alt = name;
+    const film = /\.(webm|mp4|m4v)$/i.test(want);
+    const img = document.createElement(film ? 'video' : 'img');
+    if (film) { Object.assign(img, { muted: true, loop: true, autoplay: true, playsInline: true }); img.setAttribute('muted', ''); img.setAttribute('aria-label', name); } else img.alt = name;
     img.draggable = false;
     img.className = 'is-coming';
     img.dataset.sprite = sprite ? '1' : '';
@@ -93,15 +94,9 @@ export function showPicture(fig, { url, name, sprite, idle, fallback, gone }) {
         flags();
         drop();
         stand.append(img);
-        /* the new picture picks up the sway where the old one is, so the change never jumps */
-        try {
-            const from = old[old.length - 1]?.getAnimations?.().find((a) => a.animationName);
-            const to = img.getAnimations?.().find((a) => a.animationName);
-            if (from && to && from.animationName === to.animationName) to.currentTime = from.currentTime;
-        } catch { /* no sway running */ }
         requestAnimationFrame(() => requestAnimationFrame(() => img.classList.remove('is-coming')));
     };
-    img.addEventListener('load', arrive, { once: true });
+    img.addEventListener(film ? 'loadeddata' : 'load', arrive, { once: true });
     img.addEventListener('error', () => {
         if (fig.dataset.pic !== want) return;
         if (gone) { delete fig.dataset.pic; gone(); return; }
