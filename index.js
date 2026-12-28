@@ -14,13 +14,13 @@
  */
 
 import './autoupdate.js';   // updates itself from GitHub on each refresh, and shows the repo's 📣 board
-import './mods.js';         // Memory and Photo Booth ride along, so one refresh updates them too
+import './mods.js';         // Memory, Photo Booth and Coder ride along, so one refresh updates them too
 import { bootVn } from './vn.js';
 import { FEATURES, ensureFeatures, featureOn, setFeature } from './features.js';
 import { completeSignIn, hydrateDrive, takeOauthReturn } from './drive.js';
 import { bootSync } from './sync.js';   // the live link with Duet Staging, through the Duet Stage Companion
 const MODULE = 'st-duet-stage';
-const VERSION = '0.9.2';
+const VERSION = '0.9.3';
 const PANEL_ID = 'duet-side-panel';
 const NEUTRAL_LABELS = ['neutral', 'normal', 'base', 'default', 'idle', 'standing', 'stand'];
 const SPRITE_EVENTS = [

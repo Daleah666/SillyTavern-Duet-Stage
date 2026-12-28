@@ -27,6 +27,7 @@ export const FEATURES = [
     { id: 'suggest', label: 'Reply suggestions', blurb: 'The ✨ button and the three suggested replies. They use the AI connection SillyTavern already has.' },
     { id: 'modmemory', label: 'Memory mod', blurb: 'Your girls remember things by themselves, and the backstage helper. Press F5 after switching.' },
     { id: 'modbooth', label: 'Photo Booth mod', blurb: 'The picture and GIF maker. Press F5 after switching.' },
+    { id: 'modcoder', label: 'Coder mod', blurb: 'The coding helper and the model info in the pink menu. Press F5 after switching.' },
     { id: 'link', label: 'Duet Staging link', blurb: 'The link button in the top bar and the live link with the Duet Staging page.' },
 ];
 
