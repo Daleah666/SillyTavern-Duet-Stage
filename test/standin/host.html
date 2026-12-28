@@ -61,6 +61,8 @@
     { name: 'Seraphina', avatar: 'sera.png', description: 'A forest guardian.', date_last_chat: 20, data: { name: 'Seraphina', extensions: {} } },
     { name: 'Valerie', avatar: 'valerie.png', description: 'An adventurer.', date_last_chat: 10, data: { name: 'Valerie', extensions: {} } },
   ];
+  /* ?cast=1: a bigger cast, for the folders. SillyTavern keeps its tags in tags and tagMap */
+  if (q.get('cast')) for (const [i, n] of ['Mira Vale', 'Mira Storm', 'Mira Frost', 'Dolly', 'Hypno'].entries()) characters.push({ name: n, avatar: `c${i}.png`, description: '', date_last_chat: 9 - i, data: { name: n, extensions: {} } });
   const chat = q.get('empty') ? [] : [
     { name: 'Del', is_user: true, mes: 'Hey you. I had the longest day.', send_date: '2026-11-13T19:00:00Z', extra: { token_count: 11 } },
     { name: 'Bambi', is_user: false, mes: '[flirty] Aww, come sit with me then. Tell me everything, I want every detail.', swipes: ['[flirty] Aww, come sit with me then. Tell me everything, I want every detail.'], swipe_id: 0, send_date: '2026-11-13T19:00:20Z', extra: { token_count: 23 } },
@@ -72,8 +74,10 @@
   if (q.get('hearts')) saved['st-card-creator'] = { hearts: { 'bambi.png': { aff: 64, trust: 52, spark: 71, comfort: 48, jeal: 12, energy: 80, emo: 'flirty', level: 6 } } };
   /* ?idle=1: Bambi's sprite folder with idle clips named like Del's (mood first, then the motion), next to her stills.
      SillyTavern labels a sprite by the file name up to the first dash. */
+  /* ?boxed=1 with it: stills that have a solid square behind them, like about half of Del's */
   if (q.get('idle')) {
     const files = ['neutral.png', 'happy.png', 'neutral-chat-idle.gif', 'neutral-hair-sway.gif', 'desire-flirty-cycle.gif', 'joy-happy-breath.gif'];
+    if (q.get('boxed')) files.push('amusement-boxed.png', 'amusement.png', 'pose-boxed.png', 'anger.png');
     const pack = files.map((f) => ({ label: f.replace(/\.\w+$/, '').split('-')[0], path: `/characters/bambi/${f}` }));
     const realFetch = window.fetch.bind(window);
     window.fetch = (url, opts) => {
@@ -85,13 +89,15 @@
   const state = {
     extensionSettings: saved,
     characters, chat,
+    tags: [{ id: 't1', name: 'NSFW', folder_type: 'NONE', color: '', sort_order: 1 }], tagMap: { 'bambi.png': ['t1'] },
     characterId: q.get('nochar') ? undefined : '0',
     chatId: 'Bambi - 2026-11-13',
     name1: 'Del', name2: 'Bambi',
     groupId: null, groups: [],
     chatMetadata: {},
+    maxContext: 8192,
     onlineStatus: q.get('offline') ? 'no_connection' : 'Featherless · Qwen 3.8 27B',
-    powerUserSettings: { personas: { 'del.png': 'Del' }, user_avatar: 'del.png' },
+    powerUserSettings: { personas: { ...(q.get('cast') ? { 'x.gif': '[Unnamed Persona]' } : {}), 'del.png': 'Del' }, user_avatar: 'del.png' },
     eventSource, eventTypes, event_types: eventTypes,
     saveSettingsDebounced() { window.calls.push(['saveSettings']); localStorage.setItem('mock-ext-settings', JSON.stringify(state.extensionSettings)); },
     getRequestHeaders: () => ({ 'Content-Type': 'application/json', 'X-CSRF-Token': 'mock' }),

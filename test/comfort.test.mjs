@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { freeSpans, planStand } from '../stand.js';
+import { relOf, relPrompt, statusFromBars, statusFromWords } from '../bond.js';
+import { foldersOf, folderPrefs, hex, makeFolder, takeOut, tidyIdeas, unfold } from '../castfolders.js';
+import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js';
+import { planYou } from '../stand.js';
+import { planRoom } from '../windows.js';
+import { NEWS } from '../whatsnew.js';
+import { readFileSync } from 'node:fs';
+import { feelingOf } from '../librarylook.js';
+
+const inside = (p, [l, r]) => p.mid - p.size / 2 >= l - 1 && p.mid + p.size / 2 <= r + 1;
+
+test('free space is what the panels leave', () => {
+    assert.deepEqual(freeSpans(0, 1000, [[0, 300], [800, 1000]]), [[300, 800]]);
+    assert.deepEqual(freeSpans(0, 100, [[0, 100]]), []);
+});
+
+test('on her wide window she stands beside the chat, and moves off an opened menu', () => {
+    const base = { width: 2893, chat: [404, 1396], want: 805, x: null };
+    const shut = planStand({ ...base, blocks: [[0, 300], [2593, 2893]] });
+    const open = planStand({ ...base, blocks: [[0, 300], [2593, 2893], [2153, 2593]] });
+    assert.ok(inside(shut, [1396, 2593]) && !shut.behind);
+    assert.ok(inside(open, [1396, 2153]) && !open.behind);
+    assert.ok(open.mid < shut.mid);
+});
+
+test('in a tight window the chat gives up width before she goes behind it', () => {
+    const p = planStand({ width: 1551, blocks: [[0, 300], [1251, 1551]], chat: [350, 1060], want: 770, x: null });
+    assert.ok(p.chatWidth < 710 && p.chatWidth >= 380);
+    assert.ok(inside(p, [350 + p.chatWidth, 1251]) && !p.behind);
+});
+
+test('a spot she was dragged to holds, unless a panel covers it', () => {
+    assert.equal(Math.round(planStand({ width: 2893, blocks: [[0, 300]], chat: [404, 1396], want: 600, x: 2000 }).mid), 2000);
+    assert.ok(inside(planStand({ width: 2893, blocks: [[0, 300], [2153, 2893]], chat: [404, 1396], want: 600, x: 2500 }), [300, 2153]));
+});
+
+test('relationship: words, bars, and your pick wins', () => {
+    assert.equal(statusFromWords('Close friends'), 'close');
+    assert.equal(statusFromWords('Friendly orbit, quietly closer'), 'friends');
+    assert.equal(statusFromWords('Sweethearts, still shy'), 'dating');
+    assert.equal(statusFromWords(''), '');
+    assert.equal(statusFromBars({ aff: 35, trust: 40, spark: 25, comfort: 40 }), 'friends');
+    const mine = relOf({ rel: { id: 'married', by: 'you', guess: 'crush' } }, null);
+    assert.deepEqual(mine, { id: 'married', by: 'you', guess: 'crush' });
+    assert.match(relPrompt({ rel: { id: 'married', by: 'you' } }, 'Mira', 'Del'), /Mira and Del are married/);
+    assert.equal(relPrompt({ rel: { guess: 'crush' } }, 'Mira', 'Del'), '');
+});
+
+test('folders are SillyTavern tags; unfolding keeps every character and tags that were already there', () => {
+    const ctx = { characters: ['Mira A', 'Mira B', 'Mira C', 'Zed'].map((name, i) => ({ name, avatar: `${i}.png` })), tags: [{ id: 'old', name: 'Mira', folder_type: 'NONE', sort_order: 4 }], tagMap: { '0.png': ['old'] } };
+    const p = folderPrefs({});
+    assert.equal(tidyIdeas(ctx, p)[0].avatars.length, 3);
+    const t = makeFolder(ctx, p, ['0.png', '1.png']);
+    assert.equal(t.name, 'Mira 2');
+    assert.equal(t.folder_type, 'CLOSED');
+    assert.deepEqual(ctx.tagMap['0.png'], ['old', t.id]);
+    assert.equal(foldersOf(ctx, p)[0].cover.avatar, '0.png');
+    takeOut(ctx, p, '0.png', t.id);
+    assert.equal(foldersOf(ctx, p)[0].cover.avatar, '1.png');
+    unfold(ctx, p, t.id);
+    assert.deepEqual(ctx.tagMap['0.png'], ['old']);
+    assert.equal(ctx.tags.length, 1);
+    assert.equal(ctx.characters.length, 4);
+    assert.equal(hex('rgba(108, 32, 32, 1)'), '#6c2020');
+});
+
+test('every feeling has its colour', () => {
+    assert.equal(feelingOf('desire').id, 'flirty');
+    assert.equal(feelingOf('grief').id, 'sad');
+    assert.equal(feelingOf('anything else').id, 'calm');
+});
+
+test('reading aloud skips actions, tags and mood marks, and cuts long lines', () => {
+    assert.deepEqual(speechParts('[happy] Hi *waves* there! <b>You</b> came.'), ['Hi there! You came.']);
+    assert.deepEqual(speechParts('*waves*'), []);
+    assert.ok(speechParts('This is one sentence. '.repeat(40)).every((x) => x.length <= 200));
+    assert.equal(rankVoices([{ name: 'Robot', lang: 'de' }, { name: 'Microsoft Aria Online (Natural)', lang: 'en-US' }], 'en')[0].lang, 'en-US');
+});
+
+test('the token meter counts card, chat and memory, and caps at the limit', () => {
+    const ctx = { maxContext: 100, chat: [{ mes: 'x'.repeat(380) }, { mes: 'hidden', is_system: true }] };
+    const s = sizeOf(ctx, { description: 'y'.repeat(38) }, '');
+    assert.deepEqual([s.card, s.chat, s.total, s.over, s.pct], [10, 100, 100, true, 100]);
+    assert.equal(short(3712), '3.7k');
+    assert.equal(sizeOf({}, null, '').pct, 0);
+});
+
+test('chat box settings heal themselves', () => {
+    const b = boxPrefs({ box: { bubbles: 'nope', bgA: 9, voice: { rate: 'x' } } });
+    assert.deepEqual([b.bubbles, b.bgA, b.voice.rate, b.voice.auto, b.glow], ['glass', 1, 1, false, true]);
+});
+
+test('you get a side only when you, the chat and she all fit', () => {
+    assert.ok(planYou({ from: 300, to: 2814, chat: 980, height: 840 }) > 250);
+    assert.equal(planYou({ from: 360, to: 1366, chat: 600, height: 768 }), 0);
+});
+
+test('docks make room: the pill never sits over a ✕, and a dock waits when the drawer has no room', () => {
+    const wide = planRoom({ width: 2814, dockL: 300, notes: 300, dockR: 831, panel: 0, drawer: true });
+    assert.deepEqual([wide.left, wide.beside, wide.right, wide.wait], [600, true, 831, false]);
+    assert.ok(wide.pill >= 831 + 448);
+    const small = planRoom({ width: 1600, dockL: 300, notes: 300, dockR: 831, panel: 0, drawer: true });
+    assert.deepEqual([small.left, small.right, small.wait], [300, 0, true]);
+});
+
+test("What's new starts with the version in the manifest", () => {
+    assert.equal(NEWS[0].v, JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).version);
+});

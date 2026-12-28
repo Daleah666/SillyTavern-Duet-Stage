@@ -847,7 +847,6 @@ body.duet-panel-open .dv-fig.r {
     right: max(12px, 16vw);
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
     gap: 10px;
     overflow: auto;
     padding: 8px;
@@ -1180,7 +1179,7 @@ body.st-duet-vn:not(.duet-stowed) #duet-banner {
 .dv-fig.is-empty figcaption { bottom: 14px; }
 #duet-scene.is-solo .dv-fig.r { left: auto; right: 18px; width: min(38vw, 520px); height: min(92vh, 960px); }
 body.duet-panel-open #duet-scene.is-solo .dv-fig.r { right: calc(var(--duet-panel-w, 0px) + 12px); }
-body.duet-calm .dv-fig img, body.duet-calm #duet-muse { animation: none; }
+body.duet-calm .dv-fig .dv-stand img, body.duet-calm #duet-muse { animation: none; }
 
 /* the chat column: beside her when she is alone on stage, between the two when you are both there */
 #duet-log { bottom: calc(var(--duet-comp-h, 150px) + 66px); gap: 22px; padding: 16px 8px 8px; }
@@ -1419,3 +1418,261 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
     #duet-scene.is-habit #duet-composer,
     #duet-scene.is-habit #duet-under { left: 8px; right: 8px; width: auto; }
 }
+
+/* ---------- 0.7.0: her place on the stage ---------- */
+/* the old sway carried a -50% shift, so she jumped sideways whenever another animation took its place (Calm, or while she is replying) */
+@keyframes dv-sway { 0%, 100% { transform: rotate(-0.35deg); } 50% { transform: translateY(-8px) rotate(0.35deg); } }
+.dv-stand img { animation: dv-sway 5.2s ease-in-out infinite; }
+.dv-stand { position: absolute; inset: 0; container-type: size; transition: transform 0.36s cubic-bezier(0.4, 0, 0.2, 1); }
+.dv-fig.is-turned .dv-stand { transform: scaleX(-1); }
+.dv-stand img,
+.dv-fig:not(.is-sprite) .dv-stand img { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; object-fit: contain; object-position: center bottom; opacity: 1; transition: opacity 0.26s ease; }
+.dv-stand img.is-coming, .dv-stand img.is-leaving { opacity: 0 !important; }
+/* a card portrait, not a cut-out: a framed picture instead of a cut-off figure */
+.dv-fig:not(.is-sprite) .dv-stand img { left: 50%; bottom: 9%; width: auto; height: auto; max-width: 82%; max-height: 72%; translate: -50% 0; border-radius: 24px; }
+#duet-scene.is-habit .dv-fig.r.is-placed { transition: left 0.46s cubic-bezier(0.3, 1.2, 0.5, 1), width 0.4s ease, opacity 0.3s ease; }
+#duet-scene.is-habit .dv-fig.r.is-dragging { transition: none; }
+/* square stills and tall clips get the same height, so a new mood never changes her size */
+.dv-fig.is-placed.is-sprite .dv-stand img { height: min(100cqh, 104cqw); }
+.dv-fig.is-placed .dv-stand img { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
+.dv-fig.is-dragging .dv-stand img { cursor: grabbing; }
+#duet-scene.is-habit .dv-fig.r.is-behind { opacity: 0.45; }
+#duet-scene.is-habit .dv-fig.r.is-behind.is-dragging { opacity: 0.85; }
+.dv-fig.is-placed figcaption { display: none; }
+.dv-standbar { display: none; }
+.dv-fig.is-placed .dv-standbar { position: absolute; z-index: 3; left: 50%; bottom: 10px; translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--box2); border: 1px solid var(--edge2); white-space: nowrap; pointer-events: auto; opacity: 0.35; transition: opacity 0.2s; }
+.dv-fig.is-placed:hover .dv-standbar, .dv-standbar:focus-within { opacity: 1; }
+.dv-standbar span { margin-right: 4px; color: var(--muted); font: 500 0.72rem/1 var(--f-body); }
+#duet-vn .dv-standbar button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--glass2); color: var(--text); font-size: 1rem; line-height: 1; }
+#duet-vn .dv-standbar button:hover { background: var(--rc); color: #130a10; }
+@media (prefers-reduced-motion: reduce) { .dv-stand, .dv-stand img, #duet-scene.is-habit .dv-fig.r.is-placed { transition: none; } }
+
+/* ---------- 0.7.0: You two ---------- */
+#duet-vn .dv-rel-now { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; border-radius: 16px; border: 1.5px solid var(--s); background: color-mix(in srgb, var(--s) 20%, var(--panel)); color: var(--text); }
+#duet-vn .dv-rel-now:hover { background: color-mix(in srgb, var(--s) 32%, var(--panel)); }
+.dv-rel-now i { font: normal 2rem/1 system-ui, sans-serif; }
+.dv-rel-now span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dv-rel-now b { font: 500 1.05rem/1.2 var(--f-head); }
+.dv-rel-now small { color: var(--muted); font-size: 0.74rem; }
+.dv-rel-now em { font-style: normal; font-size: 0.74rem; color: var(--s); }
+.dv-rel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+#duet-vn .dv-rel-tile { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 10px; text-align: left; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--s) 45%, transparent); background: color-mix(in srgb, var(--s) 13%, var(--panel)); color: var(--text); }
+#duet-vn .dv-rel-tile:hover { background: color-mix(in srgb, var(--s) 32%, var(--panel)); }
+#duet-vn .dv-rel-tile[aria-pressed="true"] { border: 2px solid var(--s); background: color-mix(in srgb, var(--s) 34%, var(--panel)); }
+.dv-rel-tile i { font: normal 1.3rem/1 system-ui, sans-serif; }
+.dv-rel-tile b { font: 600 0.78rem/1.2 var(--f-body); }
+.dv-rel-hint { margin: 0; color: var(--muted); font-size: 0.78rem; }
+#duet-vn .dv-rel-hint button, #duet-vn .dv-rel-auto { padding: 3px 12px; border-radius: 999px; border: 1px solid var(--edge2); background: var(--glass); color: var(--text); font-size: 0.76rem; }
+#duet-vn .dv-rel-auto { padding: 9px 12px; }
+
+/* ---------- 0.7.0: Library by feeling ---------- */
+.dv-feels { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#duet-vn .dv-feel { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--k) 55%, transparent); background: color-mix(in srgb, var(--k) 12%, transparent); color: var(--text); font-size: 0.82rem; }
+#duet-vn .dv-feel[aria-pressed="true"] { background: var(--k); color: #14101a; font-weight: 600; }
+.dv-feel i { font-style: normal; }
+.dv-feel small { opacity: 0.7; }
+.dv-shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.dv-shelf { position: relative; margin: 0; }
+#duet-vn .dv-shelf > button:first-child { display: flex; flex-direction: column; width: 100%; padding: 0; overflow: hidden; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--k) 60%, transparent); background: color-mix(in srgb, var(--k) 10%, var(--panel)); color: var(--text); }
+#duet-vn .dv-shelf > button:first-child:hover { border-color: var(--k); }
+#duet-vn .dv-shelf.is-on > button:first-child { border-color: var(--k); box-shadow: 0 0 0 2px var(--k); }
+#duet-lib .dv-shelf img { width: 100%; height: 118px; max-height: none; object-fit: contain; object-position: center bottom; }
+.dv-shelf b { padding: 4px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.72rem/1.2 var(--f-body); background: color-mix(in srgb, var(--k) 22%, var(--panel)); }
+.dv-shelf em { position: absolute; top: 6px; right: 6px; padding: 2px 6px; border-radius: 999px; background: #c9f07a; color: #14101a; font: 700 0.6rem/1.2 var(--f-body); }
+#duet-vn .dv-del { width: 100%; margin-top: 4px; padding: 5px; border-radius: 8px; border: 1px solid #f87171; background: none; color: #fca5a5; font-size: 0.74rem; }
+#duet-vn .dv-del.is-sure { background: #dc2626; color: #fff; }
+#duet-vn .dv-follow { width: 100%; padding: 10px; border-radius: 12px; border: 0; background: var(--pink); color: var(--pink-ink); font-weight: 600; }
+#duet-vn .dv-libedit { margin-top: 10px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge); background: none; color: var(--muted); font-size: 0.78rem; }
+.dv-more { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; }
+.dv-more summary { cursor: pointer; padding: 4px 0; color: var(--text); font-weight: 600; }
+.dv-more[open] summary { margin-bottom: 8px; }
+
+/* ---------- 0.7.0: Cast folders ---------- */
+.dv-castbar { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.dv-castbar small { margin-left: auto; color: var(--faint); }
+#duet-vn .dv-castbar button { padding: 7px 12px; border-radius: 999px; font-size: 0.82rem; }
+.dv-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#duet-vn .dv-ideas button { padding: 8px 14px; border-radius: 12px; border: 1px dashed var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--text); font-size: 0.82rem; }
+.dv-castgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.dv-cast, .dv-folder { position: relative; border-radius: 14px; }
+.dv-cast { cursor: grab; }
+#duet-vn .dv-castgrid .dv-tile { width: 100%; height: 100%; padding: 0; overflow: hidden; border-radius: 14px; }
+.dv-castgrid .dv-tile img { width: 100%; height: auto; max-height: none; aspect-ratio: 3 / 4; object-fit: cover; object-position: center top; }
+.dv-castgrid .dv-tile b { padding: 2px 8px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.76rem/1.2 var(--f-body); }
+#duet-vn .dv-cast.is-on .dv-tile { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+#duet-vn .dv-cast.is-picked .dv-tile { border-color: var(--lime); box-shadow: 0 0 0 2px var(--lime); }
+.dv-tick { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, 0.55); color: #fff; font-weight: 700; pointer-events: none; }
+.dv-cast.is-picked .dv-tick { background: var(--lime); border-color: var(--lime); color: #14101a; }
+.dv-cast.is-lifted { opacity: 0.4; }
+.dv-cast.is-over, .dv-folder.is-over { outline: 3px solid var(--lime); outline-offset: 2px; scale: 1.05; transition: scale 0.15s; }
+.dv-cast.is-over::after { content: "📁 New folder"; position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px; background: rgba(10, 14, 6, 0.72); color: var(--lime); font: 600 0.84rem/1.2 var(--f-body); pointer-events: none; }
+.dv-folder::before { content: ""; position: absolute; top: -5px; left: 12px; width: 44%; height: 12px; border-radius: 8px 8px 0 0; background: var(--f); }
+#duet-vn .dv-folder .dv-tile { position: relative; border: 2px solid var(--f); background: color-mix(in srgb, var(--f) 26%, var(--panel)); }
+.dv-folder .dv-tile small { position: absolute; top: 8px; right: 8px; min-width: 24px; padding: 4px 6px; box-sizing: border-box; text-align: center; border-radius: 999px; background: var(--f); color: #14101a; font: 700 0.74rem/1 var(--f-body); }
+.dv-nocover { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; font-size: 2.4rem; }
+.dv-openfolder { margin: 8px 0 10px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--f); background: color-mix(in srgb, var(--f) 16%, var(--panel)); }
+.dv-openfolder header { display: flex; gap: 8px; border-radius: 10px; }
+.dv-openfolder header.is-over { outline: 3px dashed var(--lime); outline-offset: 3px; }
+#duet-vn .dv-openfolder header button { flex: none; padding: 8px 14px; border-radius: 10px; background: var(--f); color: #14101a; font-weight: 600; border: 0; }
+#duet-vn .dv-openfolder #duet-folder-name { flex: 1; min-width: 0; font: 500 1rem/1.2 var(--f-head); }
+.dv-dots { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; }
+#duet-vn .dv-dot { width: 26px; height: 26px; flex: none; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--f); }
+#duet-vn .dv-dot[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--f); }
+#duet-vn .dv-unfold { margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--edge2); background: none; color: var(--muted); font-size: 0.74rem; }
+.dv-openfolder .dv-note { margin: 0; }
+.dv-cast-tools { position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; gap: 4px; }
+#duet-vn .dv-cast-tools button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--edge2); background: rgba(10, 12, 18, 0.8); color: var(--text); font-size: 0.95rem; line-height: 1; }
+#duet-vn .dv-cast-tools button[aria-pressed="true"] { background: var(--gold); color: #14101a; }
+
+/* the drawer's own small buttons wear the stage's clothes too */
+#duet-vn .dv-seg { gap: 0; margin-bottom: 8px; padding: 3px; border-radius: 999px; background: var(--glass); }
+#duet-vn .dv-seg button { flex: 1; padding: 7px 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 0.84rem; font-weight: 600; }
+#duet-vn .dv-seg button[aria-pressed="true"] { background: var(--pink); color: var(--pink-ink); }
+#duet-vn .dv-drawer-head button { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--edge2); background: var(--glass2); color: var(--text); }
+
+/* the separate Duet Library window (wand menu): same shapes, one colour per tab */
+#duet-lib-panel { border: 1.5px solid #ff7cbf; border-radius: 18px; background: #12151c; color: #f6f8fb; }
+#duet-lib-panel header { background: linear-gradient(100deg, rgba(255, 124, 191, 0.28), rgba(125, 211, 252, 0.18)); }
+#duet-lib-panel .duet-lib-tabs button { --k: #ff7cbf; padding: 7px 14px; border: 1.5px solid var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); font-weight: 600; }
+#duet-lib-panel .duet-lib-tabs button:nth-child(2) { --k: #86efac; }
+#duet-lib-panel .duet-lib-tabs button:nth-child(3) { --k: #c084fc; }
+#duet-lib-panel .duet-lib-tabs button:nth-child(4) { --k: #fde047; }
+#duet-lib-panel .duet-lib-tabs button.active { background: var(--k); color: #14101a; border-color: var(--k); }
+#duet-lib-body .row { flex-wrap: wrap; margin-bottom: 8px; padding: 9px 12px; border: 0; border-left: 4px solid var(--k, #ff7cbf); border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+#duet-lib-body .row:nth-child(4n + 2) { --k: #7dd3fc; }
+#duet-lib-body .row:nth-child(4n + 3) { --k: #86efac; }
+#duet-lib-body .row:nth-child(4n + 4) { --k: #c084fc; }
+#duet-lib-body .tag { border-color: color-mix(in srgb, var(--k, #ff7cbf) 60%, transparent); background: color-mix(in srgb, var(--k, #ff7cbf) 18%, transparent); }
+
+/* ---------- 0.7.1: the chat box, after Duet Staging ----------
+   Values are the Duet Staging page's own: its composer, .facebtn, .plusbtn, .crow .ic, .ctxmeter, .artpop and scene glow. */
+#duet-scene { background:
+    radial-gradient(48% 62% at 88% 100%, color-mix(in srgb, var(--rc) 24%, transparent), transparent 72%),
+    radial-gradient(44% 58% at 10% 100%, color-mix(in srgb, var(--lc) 15%, transparent), transparent 72%); }
+.dv-bg { position: absolute; z-index: 0; inset: 0; background-position: center; background-size: cover; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+#duet-scene::after { content: ""; position: absolute; z-index: 0; inset: auto 0 0; height: 38%; background: linear-gradient(to bottom, transparent, rgba(11, 13, 18, 0.8)); pointer-events: none; }
+#duet-scene.is-glow.is-habit .dv-fig.r img { filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 18px color-mix(in srgb, var(--rc) 55%, transparent)); }
+
+.dv-turn .body em, .dv-turn .body i { color: color-mix(in srgb, var(--c) 45%, var(--muted)); font-style: italic; font-size: 1.1em; }
+#duet-scene[data-bubbles="solid"] .dv-turn:not(.sys) .bubble { background: #12151d; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#duet-scene[data-bubbles="clear"] .dv-turn:not(.sys) .bubble { background: rgba(11, 13, 18, 0.34); border-color: transparent; box-shadow: none; }
+#duet-scene[data-bubbles="clear"] .dv-turn .body { text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+
+#duet-scene.is-habit #duet-composer { padding: 14px 12px 10px; border-radius: 18px; }
+.dv-bar { overflow: visible; }
+#duet-vn .dv-chars { gap: 9px; padding: 4px 14px 4px 5px; border-color: color-mix(in srgb, var(--rc) 50%, var(--edge2)); background: color-mix(in srgb, var(--rc) 12%, var(--box)); }
+#duet-vn .dv-chars svg { width: 28px; height: 28px; color: var(--rc); }
+#duet-vn .dv-chars:hover { background: color-mix(in srgb, var(--rc) 20%, var(--box)); box-shadow: 0 0 16px -6px var(--rc); }
+#duet-vn .dv-plus:hover { box-shadow: 0 0 22px -4px var(--rc); }
+#duet-vn .dv-mic:hover { box-shadow: inset 0 0 0 1.5px var(--rc), 0 0 22px -4px var(--rc); }
+#duet-vn .dv-row .dv-ic { width: 34px; height: 34px; border: 1px solid var(--edge); border-radius: 50%; color: var(--muted); font-size: 0.95rem; }
+#duet-vn .dv-ic svg:not(.sic) { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#duet-vn .dv-uic svg:not(.sic) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#duet-vn .dv-row .dv-ic:hover:not(:disabled), #duet-vn .dv-uic:hover { color: var(--text); border-color: color-mix(in srgb, var(--rc) 60%, var(--edge)); box-shadow: 0 0 14px -5px var(--rc); }
+#duet-vn .dv-ic[aria-expanded="true"], #duet-vn .dv-ic[aria-pressed="true"], #duet-vn .dv-uic[aria-expanded="true"] { color: var(--pink); border-color: color-mix(in srgb, var(--pink) 60%, var(--edge)); }
+.dv-row { row-gap: 8px; }
+.dv-tools { display: flex; gap: 6px; }
+#duet-vn .dv-dots3 { display: none; }
+#duet-vn .dv-ghost { white-space: nowrap; }
+
+#duet-vn .dv-count { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 6px 8px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 11px/1 var(--f-mono); letter-spacing: 0; }
+#duet-vn .dv-count[hidden] { display: none; }
+#duet-vn .dv-count:hover { background: var(--glass); color: var(--text); }
+.dv-count i { width: 40px; height: 5px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, 0.12); }
+.dv-count u { display: block; height: 100%; border-radius: inherit; background: #5fe0a0; transition: width 0.3s ease; }
+.dv-count[data-lvl="mid"] u { background: #ffc861; }
+.dv-count[data-lvl="hi"] u { background: #ff7b8a; }
+
+.dv-pop { position: absolute; z-index: 12; left: 0; bottom: calc(100% + 8px); width: min(420px, 100%); max-height: min(62vh, 560px); overflow: auto; box-sizing: border-box; padding: 12px; display: grid; gap: 10px; border: 1px solid var(--edge2); border-radius: 16px; background: var(--panel2, #151922); box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.85), 0 0 30px -16px var(--rc); scrollbar-width: thin; }
+.dv-pop[hidden] { display: none; }
+.dv-pop header { display: flex; align-items: center; justify-content: space-between; }
+.dv-pop header b { font: 500 0.9rem/1 var(--f-head); }
+#duet-vn .dv-pop header button { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+.dv-pop .dv-note { margin: 0; }
+.dv-pop label { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; color: var(--muted); font-size: 0.82rem; }
+.dv-pop label.check { grid-template-columns: 20px 1fr; }
+.dv-pop input[type="range"], .dv-pop input[type="checkbox"] { accent-color: var(--pink); margin: 0; min-width: 0; }
+#duet-vn .dv-pop select { width: 100%; min-width: 0; margin: 0; }
+.dv-poprow { display: flex; gap: 8px; }
+.dv-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+#duet-vn .dv-seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--pink) 18%, transparent); border-color: var(--pink); }
+.dv-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+#duet-vn .dv-pic { position: relative; aspect-ratio: 3 / 4; overflow: hidden; padding: 0; border: 1px solid var(--edge2); border-radius: 12px; background: var(--box); }
+#duet-vn .dv-pic.wide { aspect-ratio: 16 / 10; }
+#duet-vn .dv-pic[aria-pressed="true"] { border-color: var(--pink); box-shadow: 0 0 16px -4px var(--pink); }
+.dv-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.dv-size { display: grid; grid-template-columns: 1fr auto; gap: 5px; font-size: 0.82rem; }
+.dv-size b { font: 600 11px/1.4 var(--f-mono); }
+.dv-size i { grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, 0.1); }
+.dv-size s { display: block; height: 100%; border-radius: inherit; background: var(--k); }
+
+/* tucked away: one pill with her last line. Short: only the newest lines */
+#duet-vn #duet-untuck { display: none; }
+#duet-scene.is-tucked #duet-log, #duet-scene.is-tucked #duet-composer > :not(#duet-untuck) { display: none !important; }
+#duet-scene.is-tucked #duet-untuck { display: flex !important; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; background: none; text-align: left; }
+#duet-untuck b { flex: none; color: var(--pink); font: 500 0.8rem/1 var(--f-head); }
+#duet-untuck span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+#duet-scene.is-habit.is-short #duet-log { top: auto; max-height: 38vh; }
+#duet-scene.is-habit.is-noinfo { --gw: 0px; }
+
+@container dvbox (max-width: 830px) {
+    #duet-vn .dv-dots3 { display: grid; }
+    .dv-tools { display: none; }
+    .tools-open .dv-row { flex-wrap: wrap; }
+    .tools-open .dv-tools { display: flex; order: -1; flex: 1 0 100%; }
+}
+@container dvbox (max-width: 480px) { #duet-vn .dv-count i { display: none; } }
+@container dvbox (max-width: 440px) { #duet-vn .dv-count { padding: 6px 2px; } #duet-vn .dv-count, #duet-vn .dv-dots3 { margin-right: auto; } #duet-vn #duet-sug-btn { margin-right: 0; } }
+@container dvbox (max-width: 330px) { #duet-vn .dv-bar .dv-ic { width: 28px; } }
+@media (prefers-reduced-motion: reduce) { .dv-bg, .dv-count u { transition: none; } }
+
+/* ---------- 0.7.2: windows that close, a chat that scrolls, you on your side ---------- */
+
+/* the lines used to be pushed down with justify-content: flex-end, and a browser cannot scroll to what that pushes out at the top */
+#duet-log { overscroll-behavior: contain; }
+#duet-log > :first-child { margin-top: auto; }
+#duet-log > * { flex: none; }
+#duet-vn .dv-down { position: absolute; z-index: 7; left: calc(var(--gw, 0px) + max(28px, calc(var(--sw, 100%) * 0.04)) + 12px); bottom: calc(var(--duet-comp-h, 150px) + 74px); padding: 7px 16px; border: 1px solid color-mix(in srgb, var(--rc) 55%, var(--edge2)); border-radius: 999px; background: var(--box2); box-shadow: 0 0 18px -6px var(--rc); font-weight: 600; }
+#duet-vn .dv-down[hidden], #duet-scene.is-tucked .dv-down { display: none; }
+#duet-scene.is-you .dv-down { left: calc(var(--gw) + var(--you-w) + 56px) !important; }
+
+/* Card Creator's side docks set display: flex on themselves, which beats the hidden attribute their ✕ sets */
+.stcc-dock[hidden], body.duet-dock-waits #stcc-dock-right { display: none !important; }
+#duet-vn .dv-drawer-head { position: sticky; z-index: 5; top: -12px; margin: -12px -12px 0; padding: 12px; background: rgba(15, 17, 24, 0.97); border-radius: 18px 18px 0 0; }
+#duet-vn .dv-drawer-head button { width: 38px; height: 38px; margin-left: auto; flex: none; }
+#duet-vn .dv-drawer-head button:hover { border-color: var(--pink); box-shadow: 0 0 16px -4px var(--pink); }
+#stcc-tabs .duet-sp-x { margin-left: auto; border-color: rgba(255, 140, 200, 0.7); font-weight: 700; }
+/* doubled ids: these have to win over positions written in SillyTavern's own Custom CSS box */
+body.st-duet-on.st-duet-vn.duet-stowed #duet-stow-tab#duet-stow-tab { z-index: 3002; left: auto !important; right: var(--duet-pill-r, 18px) !important; }
+body.duet-pill-off #duet-stow-tab#duet-stow-tab { display: none !important; }
+body.st-duet-vn #duet-vn #duet-drawer#duet-drawer { right: calc(var(--duet-panel-w, 0px) + var(--duet-dock-r, 0px) + 8px) !important; }
+body.st-duet-vn.duet-shifted #duet-vn#duet-vn { left: var(--duet-l) !important; right: 0 !important; width: auto !important; }
+body.st-duet-vn #ssp-info#ssp-info { left: var(--duet-notes-l, 0px) !important; }
+
+/* you */
+#duet-scene.is-habit.is-you .dv-fig.l { display: flex; left: calc(var(--gw) + 18px); bottom: 46px; width: var(--you-w); height: min(74%, calc(var(--you-w) * 1.8)); z-index: 1; cursor: pointer; pointer-events: auto; }
+#duet-scene.is-habit.is-you :is(#duet-log, #duet-composer, #duet-under) { left: calc(var(--gw) + var(--you-w) + 44px); }
+#duet-scene.is-you .dv-fig.l .dv-stand img { animation: none; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--lc) 40%, transparent)); }
+#duet-scene.is-you .dv-fig.l:not(.is-sprite) .dv-stand img { left: 0; bottom: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; translate: none; object-fit: cover; object-position: top; border: 1px solid color-mix(in srgb, var(--lc) 60%, var(--edge2)); border-radius: 22px; box-sizing: border-box; }
+#duet-scene.is-you .dv-fig.l figcaption { display: block; left: 12px; right: auto; bottom: 12px; padding: 5px 12px; border-radius: 9px; background: var(--lc); color: #14180a; opacity: 1; font: 500 0.78rem/1.3 var(--f-head); }
+#duet-vn .dv-youcard { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 1px solid color-mix(in srgb, var(--lc, #c9f07a) 45%, var(--edge)); border-radius: 14px; background: color-mix(in srgb, var(--lc, #c9f07a) 8%, var(--box)); text-align: left; }
+.dv-youcard img { width: 44px; height: 58px; object-fit: cover; object-position: top; border-radius: 9px; }
+.dv-youcard small { display: block; color: var(--lc, #c9f07a); font: 500 0.56rem/1.6 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.dv-youcard b { font: 500 0.95rem/1.2 var(--f-head); }
+.dv-youcard em { color: var(--muted); font-size: 0.74rem; font-style: normal; }
+#duet-scene.is-you .dv-youcard { display: none; }
+
+/* what's new */
+#duet-news-btn { position: relative; }
+#duet-news-btn.has-news::after { content: ""; position: absolute; top: 6px; left: 24px; width: 9px; height: 9px; border-radius: 50%; background: var(--pink, #ff7cbf); box-shadow: 0 0 10px var(--pink, #ff7cbf); }
+.dv-news { margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--box); }
+.dv-news.is-new { border-color: color-mix(in srgb, var(--pink) 60%, var(--edge)); box-shadow: 0 0 22px -10px var(--pink); }
+.dv-news header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.dv-news header b { font: 500 0.95rem/1.3 var(--f-head); }
+.dv-news header em { padding: 2px 8px; border-radius: 99px; background: var(--pink); color: #14101a; font: 700 0.62rem/1.4 var(--f-body); }
+.dv-news header small { margin-left: auto; color: var(--faint); font: 500 0.62rem/1.4 var(--f-mono); }
+.dv-news ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 0.88rem; }
+.dv-older summary { padding: 8px 4px; color: var(--muted); cursor: pointer; }
+#duet-under { container: dvunder / inline-size; }
+#duet-vn .dv-uic { flex: none; }
+@container dvunder (max-width: 430px) { .dv-ulbl { display: none; } }

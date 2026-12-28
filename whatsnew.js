@@ -1,0 +1,18 @@
+/* What's new: newest first, a few plain lines each. Add a block here with every version Del will notice. */
+export const NEWS = [
+    { v: '0.7.2', day: 'Dec 27, 2026', title: 'Windows close, chat scrolls', lines: ['❌ Every ✕ works again, and Esc closes the top window', '📜 You can scroll up through the whole chat', '🧍 Your own character stands on your side', '✨ This What\'s new list'] },
+    { v: '0.7.1', day: 'Dec 27, 2026', title: 'New chat box', lines: ['🖌️ Her pictures, background, voice, look, idle pose', '📏 Short chat, tuck away, info panel, token meter', '💗 Duet Staging\'s glass and pink glow'] },
+    { v: '0.7.0', day: 'Dec 27, 2026', title: 'She moves', lines: ['🚶 She steps aside for menus; drag, flip and resize her', '🖼️ One steady picture, no more jumping', '📁 Cast folders with colors and covers', '💞 You two: tap a status or let it guess', '🎨 Library sorted by feeling'] },
+    { v: '0.5.0', day: 'Nov 17, 2026', title: 'The game panel follows the chat', lines: ['The AI fills in the scene, mood, quest and vibe after each reply. What you type stays yours'] },
+    { v: '0.4.0', day: '', title: 'Talk layout', lines: ['Her on the right, the game panel on the left'] },
+    { v: '0.3.3', day: '', title: 'Thinking models', lines: ['✨ suggestions work on models that think first'] },
+    { v: '0.3.1', day: '', title: 'Duet Staging look', lines: ['✨ three suggested replies, and the live link with Duet Staging'] },
+    { v: '0.3.0', day: '', title: 'Drive and switches', lines: ['Google Drive save and load, and a switch for every feature'] },
+    { v: '0.2.0', day: '', title: 'The stage', lines: ['Cast, Card, chats, memory, library, subliminals, inner voice'] },
+    { v: '0.1.1', day: '', title: 'First version', lines: ['Chat column, dock, text size, side panel'] },
+];
+
+export function newsHTML(esc) {
+    const card = (n, i) => `<article class="dv-news${i === 0 ? ' is-new' : ''}"><header><b>${esc(n.title)}</b>${i === 0 ? '<em>Latest</em>' : ''}<small>${esc([n.day, n.v].filter(Boolean).join(' · '))}</small></header><ul>${n.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></article>`;
+    return `${NEWS.slice(0, 3).map(card).join('')}<details class="dv-older"><summary>Older</summary>${NEWS.slice(3).map((n) => card(n, 9)).join('')}</details>`;
+}
