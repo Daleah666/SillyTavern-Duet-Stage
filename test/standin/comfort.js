@@ -380,6 +380,15 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
             await sleep(5000);
             check('and never a second time', await mine() === m0 + 1, await mine());
         }
+        // the helper's memory list (Duet Agents 1.1.0), only when that helper is there
+        {
+            await open('idle=1&hearts=1', 1600, 870);
+            const look = async (nav) => { await page.click(`#duet-nav [data-nav="${nav}"]`); await sleep(300); const got = await page.evaluate(() => { const d = document.getElementById('duet-drawer'); return { list: [...d.querySelectorAll('duet-memory')].map((e) => `${e.getAttribute('layer')}|${e.getAttribute('avatar') || ''}`).join(), old: !!d.querySelector('#duet-mem, #duet-card-name') }; }); await page.click(`#duet-nav [data-nav="${nav}"]`); await sleep(200); return got; };
+            const no = [await look('memory'), await look('card')];
+            await page.evaluate(() => customElements.define('duet-memory', class extends HTMLElement {}));
+            const yes = [await look('memory'), await look('card')];
+            check("the helper's memory shows only when it is installed, and the chat's own note stays", no.every((x) => !x.list && x.old) && yes[0].list === 'user|' && yes[1].list === 'her|bambi.png' && yes.every((x) => x.old), { no, yes });
+        }
         // reply ideas, next to SillyTavern-Choices (0.9.1)
         {
         await open('idle=1&hearts=1&choices=1', 1600, 870); await sleep(1300);

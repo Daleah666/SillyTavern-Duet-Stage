@@ -1776,3 +1776,7 @@ body.st-duet-vn #ssp-info#ssp-info { left: var(--duet-notes-l, 0px) !important; 
 @keyframes dv-petal { 50% { scale: 1 0.5; opacity: 0.45; } }
 @keyframes dv-pill-in { from { opacity: 0; translate: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .dv-pill, .dv-pill .bloom, .dv-pill .bloom u, .dv-pill .dots u { animation: none !important; } }
+
+/* the helper's memory list keeps its own row layout inside the drawer */
+#duet-vn duet-memory { display: block; margin-bottom: 14px; }
+#duet-vn duet-memory label { display: flex; flex-direction: row; align-items: center; gap: 8px; }

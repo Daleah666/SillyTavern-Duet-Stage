@@ -128,7 +128,7 @@ export function makeIdle({ now = () => Date.now(), rnd = Math.random } = {}) {
         clip(mix, wait) {
             const good = mix.filter((c) => !isBad(c));
             const held = good.find((c) => bare(c) === bare(cur));
-            if (held && now() < next) return held;
+            if (held && (now() < next || wait >= 1e9)) return held;      /* Calm: the clip that is on stays on */
             cur = nextClip(good, past, rnd);
             if (cur) { past = [...past, cur].slice(-3); next = now() + wait; }
             return cur;

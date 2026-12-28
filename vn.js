@@ -1880,7 +1880,8 @@ function cardHTML() {
     if (!ch) return '<p class="dv-note">Pick their character in Cast. The card editor writes that SillyTavern character.</p>';
     const tags = Array.isArray(ch.tags) ? ch.tags.join(', ') : (ch.data?.tags || []).join?.(', ') || '';
     const world = ch.data?.extensions?.world || '';
-    return `<p class="dv-note">Editing ${esc(ch.name)}. Save writes the SillyTavern card. Lorebooks still open from SillyTavern.</p>
+    const hers = memoryList(`layer="her" avatar="${esc(ch.avatar)}"`);
+    return `${hers}${hers ? '<h4>Her card</h4>' : ''}<p class="dv-note">Editing ${esc(ch.name)}. Save writes the SillyTavern card. Lorebooks still open from SillyTavern.</p>
 <label>Name<input id="duet-card-name" type="text" value="${esc(ch.name || '')}"></label>
 <label>Description<textarea id="duet-card-description" rows="5">${esc(field(ch, 'description'))}</textarea></label>
 <label>Personality<textarea id="duet-card-personality" rows="4">${esc(field(ch, 'personality'))}</textarea></label>
@@ -1895,12 +1896,16 @@ function cardHTML() {
 <button type="button" class="primary" data-act="save-card">Save card</button>`;
 }
 
+/* Duet Agents 1.1.0 brings its own memory list as an element. Without that helper nothing extra shows */
+const memoryList = (attrs) => (customElements.get('duet-memory') ? `<duet-memory ${attrs}></duet-memory>` : '');
+
 function memoryHTML() {
     const ctx = getCtx();
-    if (!activeChar(ctx) && !ctx.groupId) return '<p class="dv-note">Open a chat first. Memory is stored in that chat.</p>';
+    const all = memoryList('layer="user"');
+    if (!activeChar(ctx) && !ctx.groupId) return all || '<p class="dv-note">Open a chat first. Memory is stored in that chat.</p>';
     const mem = ctx.chatMetadata?.duet_memory || '';
     const note = ctx.chatMetadata?.note_prompt || '';
-    return `<p class="dv-note">Duet memory is saved in this chat and added to the prompt SillyTavern sends. The author's note is SillyTavern's own note.</p>
+    return `${all}${all ? '<h4>Notes for this chat only</h4>' : ''}<p class="dv-note">Duet memory is saved in this chat and added to the prompt SillyTavern sends. The author's note is SillyTavern's own note.</p>
 <label>What she remembers<textarea id="duet-mem" rows="6">${esc(mem)}</textarea></label>
 <label>Author's note<textarea id="duet-note" rows="4">${esc(note)}</textarea></label>
 <button type="button" class="primary" data-act="save-memory">Save memory</button>`;
