@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { freeSpans, planStand } from '../stand.js';
 import { relOf, relPrompt, statusFromBars, statusFromWords } from '../bond.js';
 import { foldersOf, folderPrefs, hex, makeFolder, takeOut, tidyIdeas, unfold } from '../castfolders.js';
+import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js';
 import { feelingOf } from '../librarylook.js';
 
 const inside = (p, [l, r]) => p.mid - p.size / 2 >= l - 1 && p.mid + p.size / 2 <= r + 1;
@@ -66,4 +67,24 @@ test('every feeling has its colour', () => {
     assert.equal(feelingOf('desire').id, 'flirty');
     assert.equal(feelingOf('grief').id, 'sad');
     assert.equal(feelingOf('anything else').id, 'calm');
+});
+
+test('reading aloud skips actions, tags and mood marks, and cuts long lines', () => {
+    assert.deepEqual(speechParts('[happy] Hi *waves* there! <b>You</b> came.'), ['Hi there! You came.']);
+    assert.deepEqual(speechParts('*waves*'), []);
+    assert.ok(speechParts('This is one sentence. '.repeat(40)).every((x) => x.length <= 200));
+    assert.equal(rankVoices([{ name: 'Robot', lang: 'de' }, { name: 'Microsoft Aria Online (Natural)', lang: 'en-US' }], 'en')[0].lang, 'en-US');
+});
+
+test('the token meter counts card, chat and memory, and caps at the limit', () => {
+    const ctx = { maxContext: 100, chat: [{ mes: 'x'.repeat(380) }, { mes: 'hidden', is_system: true }] };
+    const s = sizeOf(ctx, { description: 'y'.repeat(38) }, '');
+    assert.deepEqual([s.card, s.chat, s.total, s.over, s.pct], [10, 100, 100, true, 100]);
+    assert.equal(short(3712), '3.7k');
+    assert.equal(sizeOf({}, null, '').pct, 0);
+});
+
+test('chat box settings heal themselves', () => {
+    const b = boxPrefs({ box: { bubbles: 'nope', bgA: 9, voice: { rate: 'x' } } });
+    assert.deepEqual([b.bubbles, b.bgA, b.voice.rate, b.voice.auto, b.glow], ['glass', 1, 1, false, true]);
 });

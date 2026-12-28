@@ -66,6 +66,15 @@ The game panel follows the chat. Four notes: **Scene** (where you are and what i
 - **You two** (`bond.js`). Ten statuses. The scene read also asks for one of them; without it the guess comes from the bond line or Card Creator's bars. A status you tap is saved as `duet_scene.rel` with `by: 'you'` and added to her prompt as one line. A guess never is.
 - **Cast folders** (`castfolders.js`). They are SillyTavern tags with `folder_type: 'CLOSED'`, so they show in SillyTavern's own list too. Drag one character onto another, onto a folder, or onto *← All* to take her out; *Pick a few* does the same without dragging. The colour is the tag's own; covers are avatar file names in `castFolders.covers`. *Unfold* removes a folder made here and keeps every character; a tag that was there before only stops being a folder.
 
+## The chat box, after Duet Staging (0.7.1)
+
+The first of four small pieces that bring the Duet Staging page's look here (next: a strip for SillyTavern's own icons, the chat card, the sidebar). `chatbox.js` holds the buttons and their one pop-up; settings live in `box`.
+
+- **In the row:** her pictures (the Library), background (SillyTavern's own list, only shown behind her on the stage), voice, look (text size, bubbles, glow), tall or short chat, tuck away. In a box under 830px they sit behind ⋯.
+- **In the top bar:** show or hide the info panel. **Under the box:** Idle pose, saved per character in `box.idle`.
+- **Token meter:** her card, the chat and the memory against SillyTavern's context size. SillyTavern's own token counts where it has them, else characters / 3.8, so it is an estimate; lorebooks are not in it.
+- **Voice** is the browser's own reader. Nothing is sent anywhere by this extension, though some browser voices are online ones. Reading every new line is off until switched on.
+
 ## The Duet Staging link (sync.js, 0.3.1)
 
 With the **Duet Stage Companion** Chrome extension (0.2.0+, `chrome-companion/` in the desktop-companion repo) installed, a 🔗 button appears in SillyTavern's top bar. Open Duet Staging (the Claude page) in another tab of the same Chrome and the dot turns green. From then on:

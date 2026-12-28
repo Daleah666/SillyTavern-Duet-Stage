@@ -57,7 +57,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             const L = m.label;
             const ver = await page.evaluate(() => window.DuetStage.version);
             check(L, `the running version matches manifest.json (${WANT})`, ver === WANT, ver);
-            check(L, 'the Duet Staging look is on (title, under-bar, 8 reply types)', await page.evaluate(() => document.getElementById('duet-title')?.textContent === 'Bambi' && document.querySelectorAll('#duet-under button').length === 3 && document.querySelectorAll('#duet-sug-type option').length === 8));
+            check(L, 'the Duet Staging look is on (title, under-bar, 8 reply types)', await page.evaluate(() => document.getElementById('duet-title')?.textContent === 'Bambi' && document.querySelectorAll('#duet-under button').length === 4 && document.querySelectorAll('#duet-sug-type option').length === 8));
             check(L, 'chat lines render on the stage', await page.evaluate(() => /come sit with me/i.test(document.getElementById('duet-vn').innerText)));
             check(L, 'connection status shows the Featherless model', await page.evaluate(() => /Featherless/.test(document.getElementById('duet-sub')?.textContent || '')), await page.evaluate(() => document.getElementById('duet-sub')?.textContent));
 

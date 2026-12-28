@@ -13,10 +13,11 @@
 import { FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
-import { bootStand, place, showPicture, tidyPick } from './stand.js';
+import { bootStand, isBoxed, place, showPicture, tidyPick } from './stand.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
 import { shelfHTML } from './librarylook.js';
+import { TOOL_ICONS, boxPrefs, hush, popHTML, sayLine, short, sizeOf } from './chatbox.js';
 import {
     beginSignIn,
     beginSignInHere,
@@ -82,6 +83,7 @@ const S = {
     relOpen: false,
     cast: { open: '', picking: false, picked: new Set(), sure: false, drag: '' },
     lib: { filter: 'all', edit: false, sure: '' },
+    pop: { kind: '', bgs: null, idles: null },
 };
 
 let recognition = null;
@@ -112,6 +114,7 @@ function prefs() {
     if (typeof s.calm !== 'boolean') s.calm = false;
     if (!s.pins || typeof s.pins !== 'object') s.pins = {};
     folderPrefs(s);
+    boxPrefs(s);
     return s;
 }
 
@@ -401,6 +404,7 @@ function mount() {
   </button>
 </aside>
 <div id="duet-scene">
+  <div id="duet-bg" class="dv-bg" aria-hidden="true"></div>
   <div id="duet-her" class="dv-her" aria-hidden="true"></div>
   <figure class="dv-fig l" id="duet-fig-l"></figure>
   <figure class="dv-fig r" id="duet-fig-r"></figure>
@@ -420,8 +424,11 @@ function mount() {
       <div class="dv-title"><b id="duet-title">Duet Staging</b><span id="duet-sub">SillyTavern</span></div>
       <button type="button" class="dv-ic" data-act="nav" data-nav="chats" data-feature="chats" data-duet-tip="New chat and past chats" aria-label="New chat and past chats">${icon('pen')}</button>
       <button type="button" class="dv-ic" data-act="nav" data-nav="memory" data-feature="memory" data-duet-tip="What she remembers" aria-label="Memory">${icon('brain')}</button>
+      <button type="button" class="dv-ic" id="duet-info-btn" data-act="toggle-info" data-duet-tip="Show or hide the info panel" aria-label="Info panel">${TOOL_ICONS.info}</button>
       <button type="button" class="dv-plus" data-act="nav" data-nav="cast" data-side="r" data-feature="cast" data-duet-tip="Add or create a character" aria-label="Add or create a character">+</button>
     </header>
+    <button type="button" id="duet-untuck" data-act="box-tuck" aria-label="Open the chat again"><b>▴ Chat</b><span></span></button>
+    <div id="duet-pop" class="dv-pop" role="dialog" aria-label="Chat box tools" hidden></div>
     <div id="duet-sug" class="dv-sug" hidden aria-label="Suggested replies"></div>
     <div class="dv-write">
       <textarea id="duet-ta" rows="2" placeholder="Pick a character to talk to" aria-label="Message" title="Enter sends. Shift+Enter makes a new line. [mood] sets her face."></textarea>
@@ -431,8 +438,17 @@ function mount() {
     </div>
     <footer class="dv-row">
       <button type="button" class="dv-ic" id="duet-sug-btn" data-act="suggest" data-feature="suggest" data-duet-tip="Suggest three replies in the style on the right" aria-label="Suggest replies">✨</button>
-      <span class="dv-count" id="duet-count" data-duet-tip="Rough size of this chat"></span>
+      <button type="button" class="dv-ic dv-dots3" id="duet-tools-btn" data-act="box-tools" data-duet-tip="More tools" aria-label="More tools">⋯</button>
+      <span class="dv-tools" role="group" aria-label="Tools">
+        <button type="button" class="dv-ic" data-act="nav" data-nav="library" data-feature="library" data-duet-tip="Her pictures" aria-label="Her pictures">${TOOL_ICONS.brush}</button>
+        <button type="button" class="dv-ic" data-act="pop" data-pop="bg" data-duet-tip="Background" aria-label="Background">${TOOL_ICONS.photo}</button>
+        <button type="button" class="dv-ic" data-act="pop" data-pop="voice" data-duet-tip="Voice: read the lines aloud" aria-label="Voice">♪</button>
+        <button type="button" class="dv-ic" data-act="pop" data-pop="look" data-duet-tip="Look: text size, bubbles, glow" aria-label="Look">✦</button>
+        <button type="button" class="dv-ic" id="duet-short-btn" data-act="box-short" data-duet-tip="Tall or short chat" aria-label="Short chat">◱</button>
+        <button type="button" class="dv-ic" data-act="box-tuck" data-duet-tip="Tuck the chat away" aria-label="Tuck the chat away">▾</button>
+      </span>
       <span class="dv-grow"></span>
+      <button type="button" class="dv-count" id="duet-count" data-act="pop" data-pop="size" data-duet-tip="How much the next reply reads" aria-label="Token meter" hidden><b></b><i><u></u></i></button>
       <button type="button" id="duet-continue" class="dv-ghost" data-act="continue">Continue</button>
       <select id="duet-sug-type" data-feature="suggest" aria-label="Reply type for suggestions" data-duet-tip="Reply type for ✨ suggestions">${SUG_TYPES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <button type="button" id="duet-reroll" class="dv-ghost" data-act="reroll">Reroll</button>
@@ -442,6 +458,7 @@ function mount() {
   </form>
   <div id="duet-under" class="dv-under">
     <button type="button" class="dv-uic" data-act="show-column" data-duet-tip="Show the SillyTavern chat column" aria-label="Show the SillyTavern chat column">${icon('chat')}</button><span class="dv-ulbl">ST chat</span>
+    <button type="button" class="dv-uic" data-act="pop" data-pop="idle" data-duet-tip="Idle pose: how she stands between moods" aria-label="Idle pose">${TOOL_ICONS.idle}</button><span class="dv-ulbl">Idle pose</span>
     <button type="button" class="dv-uic" id="duet-calm" data-act="calm" aria-pressed="false" data-duet-tip="Calm: she stands still, no idle sway" aria-label="Calm">${icon('still')}</button><span class="dv-ulbl">Calm</span>
     <button type="button" class="dv-uic" data-act="nav" data-nav="settings" data-duet-tip="Stage settings" aria-label="Settings">${icon('gear')}</button><span class="dv-ulbl">Settings</span>
   </div>
@@ -647,8 +664,8 @@ function renderGame() {
     if (!host) return;
     const ctx = getCtx();
     const on = habitOn(ctx);
-    host.hidden = !on;
-    if (!on) return;
+    host.hidden = !on || prefs().box.noInfo;
+    if (host.hidden) return;
     if (host.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;   /* never under her typing */
     const ch = activeChar(ctx);
     const html = gameHTML(ctx, ch);
@@ -814,9 +831,12 @@ function renderComposerState() {
     document.getElementById('duet-composer')?.classList.toggle('is-busy', busy);
     const count = document.getElementById('duet-count');
     if (count) {
-        const chat = Array.isArray(ctx.chat) ? ctx.chat : [];
-        const tokens = chat.reduce((n, m) => n + (Number(m?.extra?.token_count) || 0), 0);
-        count.textContent = tokens ? `≈${tokens}` : (chat.length ? `${chat.length} lines` : '');
+        const size = sizeOf(ctx, activeChar(ctx), ctx.chatMetadata?.duet_memory);
+        count.hidden = !activeChar(ctx) && !ctx.groupId;
+        count.dataset.lvl = size.pct >= 85 ? 'hi' : size.pct >= 60 ? 'mid' : 'low';
+        const label = `≈${short(size.total)}`;
+        if (count.firstElementChild.textContent !== label) count.firstElementChild.textContent = label;
+        count.querySelector('u').style.width = `${Math.max(3, size.pct)}%`;
     }
     const calm = document.getElementById('duet-calm');
     if (calm) calm.setAttribute('aria-pressed', String(!!prefs().calm));
@@ -825,6 +845,7 @@ function renderComposerState() {
     const sugBtn = document.getElementById('duet-sug-btn');
     if (sugBtn) sugBtn.disabled = busy || S.sugBusy || !lastSpeakerIsChar(ctx);
     renderSug();
+    paintBox();
 }
 
 const SUG_TYPES = [
@@ -877,6 +898,105 @@ function parseSug(raw) {
         .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^[^:\n]{1,24}:\s+/, '').replace(/^["“'`]+|["”'`]+$/g, '').trim())
         .filter((line) => line.length > 1 && line.length <= 180)
         .slice(0, 3);
+}
+
+/* the look and the tools, as saved */
+function paintBox() {
+    const b = prefs().box;
+    const scene = document.getElementById('duet-scene');
+    const form = document.getElementById('duet-composer');
+    if (!scene || !form) return;
+    scene.dataset.bubbles = b.bubbles;
+    scene.classList.toggle('is-glow', b.glow);
+    scene.classList.toggle('is-short', b.short);
+    scene.classList.toggle('is-tucked', b.tucked);
+    scene.classList.toggle('is-noinfo', b.noInfo);
+    form.classList.toggle('tools-open', b.tools);
+    document.getElementById('duet-tools-btn')?.setAttribute('aria-expanded', String(b.tools));
+    document.getElementById('duet-short-btn')?.setAttribute('aria-pressed', String(b.short));
+    document.getElementById('duet-info-btn')?.setAttribute('aria-pressed', String(!b.noInfo));
+    const bg = document.getElementById('duet-bg');
+    if (bg) {
+        const url = b.bg ? `url("/backgrounds/${encodeURIComponent(b.bg)}")` : '';
+        if (bg.dataset.url !== url) { bg.dataset.url = url; bg.style.backgroundImage = url; }
+        bg.style.opacity = b.bg ? String(b.bgA) : '0';
+    }
+    if (b.tucked) {
+        const chat = getCtx().chat;
+        const last = Array.isArray(chat) ? chat[chat.length - 1] : null;
+        const line = document.querySelector('#duet-untuck span');
+        if (line) line.textContent = last ? String(mesText(last)).replace(/[*_~`]/g, '').slice(0, 80) : '';
+    }
+}
+
+function renderPop() {
+    const host = document.getElementById('duet-pop');
+    if (!host) return;
+    const kind = S.pop.kind;
+    host.hidden = !kind;
+    document.querySelectorAll('#duet-vn [data-pop]').forEach((n) => n.setAttribute('aria-expanded', String(n.dataset.pop === kind)));
+    if (!kind) { host.innerHTML = ''; return; }
+    const ctx = getCtx();
+    const ch = activeChar(ctx);
+    host.innerHTML = popHTML(kind, {
+        box: prefs().box, textScale: Number(hooks.settings().textScale) || 1, esc, bgs: S.pop.bgs, idles: S.pop.idles,
+        idle: prefs().box.idle[ch?.avatar] || '', size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f),
+    });
+}
+
+async function openPop(kind) {
+    S.pop.kind = S.pop.kind === kind ? '' : kind;
+    if (kind === 'bg') S.pop.bgs = null;
+    if (kind === 'idle') S.pop.idles = null;
+    renderPop();
+    if (!S.pop.kind) return;
+    if (kind === 'bg') {
+        let list = [];
+        try {
+            const res = await fetch('/api/backgrounds/all', { method: 'POST', headers: jsonHeaders(), body: '{}' });
+            const data = res.ok ? await res.json() : null;
+            list = (Array.isArray(data) ? data : data?.images || []).map((x) => (typeof x === 'string' ? x : x?.filename || x?.name)).filter(Boolean);
+        } catch (e) { console.warn('[st-duet-stage] backgrounds', e); }
+        S.pop.bgs = list;
+    } else if (kind === 'idle') {
+        const ch = activeChar(getCtx());
+        const pack = ch ? await loadSprites(ch) : { list: [] };
+        const clips = new Set(idleClips(ch, pack));
+        const pool = pack.list.filter((s) => clips.has(s.path) || NEUTRAL.includes(String(s.label).toLowerCase()));
+        const clean = [];
+        for (const s of pool) if (!(await isBoxed(s.path))) clean.push(s);
+        S.pop.idles = clean;
+    } else return;
+    if (S.pop.kind === kind) renderPop();
+}
+
+function lastHerLine() {
+    const chat = getCtx().chat;
+    return Array.isArray(chat) ? mesText([...chat].reverse().find((m) => m && !m.is_user && !m.is_system)) : '';
+}
+
+function boxChange(el) {
+    const b = prefs().box;
+    const k = el.dataset.box;
+    if (k === 'text') { hooks.settings().textScale = Number(el.value); hooks.applyLayout(); }
+    else if (k === 'glow') b.glow = el.checked;
+    else if (k === 'bgA') b.bgA = Number(el.value);
+    else if (k === 'auto') b.voice.auto = el.checked;
+    else if (k === 'actions') b.voice.actions = el.checked;
+    else if (k === 'voice') b.voice.name = el.value;
+    else if (k === 'rate') b.voice.rate = Number(el.value);
+    savePrefs();
+    paintBox();
+}
+
+function flipBox(key) {
+    const b = prefs().box;
+    b[key] = !b[key];
+    savePrefs();
+    S.gameSig = '';
+    renderGame();
+    paintBox();
+    place(true);
 }
 
 function renderSug() {
@@ -1024,6 +1144,7 @@ async function renderSprites() {
         fallbackName: right?.name || '',
         fallbackUrl: right ? thumb('avatar', right.avatar) : '',
         full: right?.avatar ? `/characters/${encodeURIComponent(right.avatar)}` : '',
+        idlePin: right ? prefs().box.idle[right.avatar] || '' : '',
         pin: right ? prefs().pins[right.avatar] || '' : '',
         mood: moodIn(mesText(lastThem)),
         expression,
@@ -1095,8 +1216,10 @@ async function paintFigure(id, ch, opts, token) {
             if (token !== spriteToken) return;
             sprite = !!url;
         }
-        const clip = !url && opts.idle ? pickIdleClip(idleClips(ch, pack), opts.mood, opts.turn) : '';
-        if (clip && (opts.mood ? moodOfClip(clip) === opts.mood : true)) {
+        const chosen = opts.idlePin && pack.list.find((s) => String(s.path).split('?')[0] === opts.idlePin);
+        /* an idle pose you chose stands in for all her idle clips, so a tap on one always shows */
+        const clip = url || !opts.idle ? '' : chosen ? chosen.path : pickIdleClip(idleClips(ch, pack), opts.mood, opts.turn);
+        if (clip && (chosen || !opts.mood || moodOfClip(clip) === opts.mood)) {
             url = clip;
             sprite = true;
             idle = true;
@@ -1560,7 +1683,7 @@ function experimentalHTML() {
 }
 
 function updatesHTML() {
-    return `<p class="dv-note"><b>0.7.0</b> — She keeps one steady picture that fades when her mood changes, skips pictures with a square behind them, and steps aside when a menu opens. Drag her anywhere; the little bar under her flips, sizes and resets. The Library is colored by feeling, and a tap makes her wear a picture. Cast has folders: drag one character onto another. You two: tap to set where you stand, or let it guess.</p>
+    return `<p class="dv-note"><b>0.7.1</b> — Duet Staging's chat box buttons are here: her pictures, background, voice, look, tall or short chat, tuck away, the info panel switch, a token meter, and Idle pose under the box. The colors, glass and glow match it too.</p>\n<p class="dv-note"><b>0.7.0</b> — She keeps one steady picture that fades when her mood changes, skips pictures with a square behind them, and steps aside when a menu opens. Drag her anywhere; the little bar under her flips, sizes and resets. The Library is colored by feeling, and a tap makes her wear a picture. Cast has folders: drag one character onto another. You two: tap to set where you stand, or let it guess.</p>
 <p class="dv-note"><b>0.5.0</b> — The game panel follows the chat. After each of her replies, one quiet ask to the AI SillyTavern is connected to fills in the scene, her mood, your quest and where you two stand. Type in any of them and it stays yours; empty it and the AI takes it back. ↻ Read the scene now asks straight away. The placeholder level is gone. Settings → Scene notes by AI switches the asking off.</p>
 <p class="dv-note"><b>0.4.0</b> — The talk layout, on whenever someone is on stage: she has the right panel with her idle clips and the conversation, and your game panel sits on the left (level, Card Creator's Right now bars, a quest for this chat, stats). Settings → Talk layout switches it off.</p>
 <p class="dv-note"><b>0.3.3</b> — ✨ suggestions and the inner voice now work on models that always think first (GLM): if the short ask comes back empty, it asks once more with room to think, then remembers for that connection.</p>
@@ -2552,6 +2675,24 @@ const actions = {
     'lib-edit': () => { S.lib.edit = !S.lib.edit; S.lib.sure = ''; return fillLibrary(); },
     'lib-wear': (el) => { if (!S.lib.edit) wear(el.dataset.path || ''); },
     'lib-follow': () => wear(''),
+    pop: (el) => openPop(el.dataset.pop),
+    'pop-close': () => { S.pop.kind = ''; renderPop(); },
+    'box-tools': () => flipBox('tools'),
+    'box-short': () => flipBox('short'),
+    'box-tuck': () => { S.pop.kind = ''; renderPop(); flipBox('tucked'); },
+    'toggle-info': () => flipBox('noInfo'),
+    'voice-say': () => { if (!sayLine(lastHerLine(), prefs().box.voice)) toast('info', 'There is no line to read yet.'); },
+    'voice-stop': () => hush(),
+    'look-bubbles': (el) => { prefs().box.bubbles = el.dataset.k; savePrefs(); paintBox(); renderPop(); },
+    'bg-pick': (el) => { prefs().box.bg = el.dataset.file || ''; savePrefs(); paintBox(); renderPop(); },
+    'idle-pick': (el) => {
+        const who = activeChar(getCtx())?.avatar;
+        if (!who) return;
+        if (el.dataset.path) prefs().box.idle[who] = el.dataset.path; else delete prefs().box.idle[who];
+        savePrefs();
+        renderPop();
+        renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
+    },
     'rel-open': () => { S.relOpen = !S.relOpen; S.gameSig = ''; renderGame(); },
     'rel-pick': (el) => setRel(el.dataset.rel || ''),
     'rel-auto': () => setRel(''),
@@ -2723,6 +2864,7 @@ function onChange(ev) {
 
 function onInput(ev) {
     const id = ev.target?.id;
+    if (ev.target?.dataset?.box) { boxChange(ev.target); return; }
     if (id === 'duet-search') renderFind(ev.target.value);
     else if (id === 'duet-cast-q') {
         S.castQ = ev.target.value;
@@ -2772,7 +2914,8 @@ function bindEvents() {
             return;
         }
         if (ev.key === 'Escape') {
-            if (S.drawer) closeDrawer();
+            if (S.pop.kind) { S.pop.kind = ''; renderPop(); }
+            else if (S.drawer) closeDrawer();
             else closeFind();
         }
     });
@@ -2814,6 +2957,7 @@ function afterHerReply() {
     const last = chat[chat.length - 1];
     const hers = !!last && !last.is_user && !last.is_system;
     const sugAuto = !S.sugBusy && prefs().sugAuto;
+    if (hers && prefs().box.voice.auto) sayLine(mesText(last), prefs().box.voice);
     if (!hers && !sugAuto) return;
     setTimeout(async () => {
         if (hers) await fillScene(true).catch((e) => console.warn('[st-duet-stage] scene notes', e));
@@ -2912,6 +3056,9 @@ export function bootVn(api) {
         if (S.drawer === 'chats') fillChatList();
         if (S.drawer === 'library') fillLibrary().catch((e) => console.warn('[st-duet-stage] library', e));
     });
+    document.addEventListener('pointerdown', (ev) => {
+        if (S.pop.kind && !ev.target.closest?.('#duet-pop, [data-pop]')) { S.pop.kind = ''; renderPop(); }
+    }, true);
     if (drawer) { obs.observe(drawer, { childList: true }); bindCastDrag(drawer); }
     bootStand({
         prefs,

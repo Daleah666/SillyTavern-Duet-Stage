@@ -106,6 +106,60 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         check('Unfold asks first, then keeps every character', asks === 3 && await page.evaluate(() => mock.state.tags.length === 2 && mock.state.characters.length === 8));
         await page.click('[data-act="cast-side"][data-side="l"]'); await sleep(300);
         check('nameless personas say so and come last', await page.evaluate(() => { const b = [...document.querySelectorAll('[data-act="pick-persona"] b')].map((x) => x.textContent); return b[0] === 'Del' && b[1] === 'No name yet'; }));
+        // the chat box buttons from Duet Staging (0.7.1)
+        await page.addInitScript(() => {
+            window.said = [];
+            Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { cancel() { window.said.push('stop'); }, speak(u) { window.said.push(u.text); }, getVoices: () => [{ name: 'Microsoft Aria Online (Natural)', lang: 'en-US' }, { name: 'Robot', lang: 'de-DE' }] } });
+            window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+        });
+        await open('idle=1&boxed=1&hearts=1', 1600, 870);
+        const box = () => page.evaluate(() => { const v = (n) => !!n && n.offsetParent !== null; const c = document.getElementById('duet-composer'); const r = c.getBoundingClientRect(); return { names: [...c.querySelectorAll('.dv-row button, .dv-row select, .dv-bar button')].filter(v).map((n) => n.getAttribute('aria-label') || n.textContent.trim()), spill: [...c.querySelectorAll('.dv-row > *, .dv-row button, .dv-bar > *')].filter(v).filter((n) => { const q = n.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1; }).length }; });
+        await page.click('#duet-tools-btn'); await sleep(200);
+        const seen = await box();
+        check('⋯ opens the tools; nothing is there twice and nothing spills out of the box', ['Her pictures', 'Background', 'Voice', 'Look', 'Short chat', 'Tuck the chat away', 'Info panel', 'Token meter'].every((n) => seen.names.filter((x) => x === n).length === 1) && new Set(seen.names).size === seen.names.length && !seen.spill, seen);
+        await page.screenshot({ path: path.join(out, 'box-tools.png') });
+        await page.click('[data-pop="bg"]'); await page.waitForSelector('.dv-pic.wide[data-file="night sky.jpg"]');
+        await page.click('.dv-pic.wide[data-file="night sky.jpg"]'); await sleep(500);
+        check('Background puts the picked one behind her', await page.evaluate(() => { const b = document.getElementById('duet-bg'); return /night%20sky/.test(b.style.backgroundImage) && Number(b.style.opacity) > 0.1; }));
+        await page.screenshot({ path: path.join(out, 'box-bg.png') });
+        await page.click('.dv-pic.wide[data-file=""]'); await page.keyboard.press('Escape');
+        check('None takes it off, and Escape closes the pop-up', await page.evaluate(() => document.getElementById('duet-bg').style.opacity === '0' && document.getElementById('duet-pop').hidden));
+        await page.click('[data-pop="voice"]'); await page.click('[data-act="voice-say"]');
+        check('Voice reads her last line, without the mood tag', await page.evaluate(() => /^Aww, come sit with me then/.test(window.said.filter((x) => x !== 'stop')[0]) && document.querySelector('[data-box="voice"]').value.includes('Aria')), await page.evaluate(() => window.said));
+        await page.click('[data-box="auto"]');
+        await page.evaluate(() => { window.said.length = 0; });
+        await page.fill('#duet-ta', 'Sitting down now.'); await page.click('#duet-send'); await sleep(2600);
+        check('with "Read every new line" on, her reply is read exactly once', await page.evaluate(() => window.said.filter((x) => x !== 'stop').join('|') === 'Mmm, that is exactly what I hoped you would say.'), await page.evaluate(() => window.said));
+        await page.click('[data-pop="look"]'); await page.click('[data-k="clear"]');
+        await page.evaluate(() => { const i = document.querySelector('[data-box="text"]'); i.value = '1.3'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(200);
+        check('Look changes the bubbles and the text size', await page.evaluate(() => document.getElementById('duet-scene').dataset.bubbles === 'clear' && parseFloat(getComputedStyle(document.querySelector('.dv-turn .body')).fontSize) > 18));
+        await page.click('[data-k="glass"]'); await page.click('#duet-count');
+        check('the token meter opens its breakdown', await page.evaluate(() => document.querySelectorAll('.dv-size').length === 3 && /of 8\.2k/.test(document.getElementById('duet-pop').textContent)), await page.evaluate(() => document.getElementById('duet-pop').textContent));
+        await page.click('#duet-log', { position: { x: 5, y: 60 } });
+        check('a click elsewhere closes the pop-up', await page.evaluate(() => document.getElementById('duet-pop').hidden));
+        const tall = await page.evaluate(() => document.getElementById('duet-log').getBoundingClientRect().height);
+        await page.click('#duet-short-btn'); await sleep(200);
+        check('◱ makes the chat short', await page.evaluate((t) => document.getElementById('duet-log').getBoundingClientRect().height < t * 0.75, tall));
+        await page.click('#duet-short-btn');
+        await page.click('[aria-label="Tuck the chat away"]'); await sleep(200);
+        const tucked = await page.evaluate(() => ({ log: document.getElementById('duet-log').offsetParent === null, h: document.getElementById('duet-composer').offsetHeight, line: document.querySelector('#duet-untuck span').textContent }));
+        await page.click('#duet-untuck'); await sleep(200);
+        check('▾ tucks the chat into one small bar, and a tap brings it back', tucked.log && tucked.h < 90 && /exactly what I hoped/.test(tucked.line) && await page.evaluate(() => document.getElementById('duet-log').offsetParent !== null && document.getElementById('duet-ta').offsetParent !== null), tucked);
+        await page.click('#duet-info-btn'); await sleep(300);
+        const noInfo = await page.evaluate(() => ({ hid: document.getElementById('duet-game').hidden, left: document.getElementById('duet-composer').getBoundingClientRect().left }));
+        await page.click('#duet-info-btn'); await sleep(300);
+        check('the info button hides the panel, gives its room to the chat, and brings it back', noInfo.hid && await page.evaluate((l) => !document.getElementById('duet-game').hidden && document.getElementById('duet-composer').getBoundingClientRect().left > l + 100, noInfo.left), noInfo);
+        await page.click('[data-pop="idle"]'); await page.waitForSelector('[data-path*="hair-sway"]');
+        await page.click('[data-path*="hair-sway"]'); await sleep(900);
+        const posed = (await her()).src;
+        await page.click('.dv-pic[data-path=""]'); await sleep(300); await page.keyboard.press('Escape');
+        check('Idle pose keeps the one you pick', /hair-sway/.test(posed), posed);
+        for (const w of [3000, 1366, 1100, 700, 390]) {
+            await page.setViewportSize({ width: w, height: 800 }); await sleep(400);
+            const fit = await box();
+            check(`${w} wide: every button stays inside the box`, !fit.spill && fit.names.includes('Send'), fit);
+            await page.screenshot({ path: path.join(out, `box-${w}.png`) });
+        }
         // a normal laptop window
         for (const [w, h] of [[1600, 870], [1366, 768], [1100, 700]]) {
             await open('idle=1&hearts=1', w, h);
