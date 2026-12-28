@@ -168,7 +168,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
               body.st-duet-vn.ssp-info-open #duet-vn{left:300px!important;width:calc(100vw - 300px)!important}
               body.st-duet-vn #duet-stow-tab{right:330px!important;left:auto!important}
               body.st-duet-vn.stcc-right-open #duet-drawer{right:300px!important}
-              #duet-side-panel.stcc-on > *:not(.duet-sp-resize):not(#stcc-tabs):not(#stcc-pane):not(#stcc-stage):not(.stcc-sa-head){display:none!important}#stcc-tabs{display:flex}`;
+              #duet-side-panel.stcc-on > *:not(.duet-sp-resize):not(#stcc-tabs):not(#stcc-pane):not(#stcc-stage):not(.stcc-sa-head){display:none!important}#stcc-tabs{display:flex}#duet-side-panel.stcc-on{display:flex!important}`;
             document.head.append(css);
             for (const side of ['left', 'right']) {
                 const el = document.createElement('aside');
@@ -203,17 +203,23 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         await sleep(700);
         if (await page.evaluate(() => document.getElementById('duet-side-panel').classList.contains('open'))) {
             const r = await reach('.duet-sp-x'); await page.click('.duet-sp-x'); await sleep(400);
-            check('the Card creator window has a ✕ that closes it', r === 'ok' && await page.evaluate(() => !document.getElementById('duet-side-panel').classList.contains('open')), r);
+            check('the Card creator window has a ✕ that closes it', r === 'ok' && await gone('#duet-side-panel'), r);
         } else check('the side panel opened for the test', false);
         // reading back
         await open('idle=1&hearts=1', 1600, 870);
         await page.evaluate(async () => { const c = mock.state.chat; for (let i = 0; i < 300; i++) c.push({ name: i % 2 ? 'Bambi' : 'Del', is_user: !(i % 2), mes: `Line number ${i}. A little more text so it takes some room.`, extra: {} }); await mock.eventSource.emit(mock.eventTypes.CHAT_CHANGED); }); await sleep(700);
         const at = () => page.evaluate(() => { const l = document.getElementById('duet-log'); return { top: Math.round(l.scrollTop), h: l.scrollHeight, end: l.scrollHeight - l.scrollTop - l.clientHeight, n: l.querySelectorAll('.dv-turn').length, down: !document.getElementById('duet-down').hidden }; });
         const end = await at();
+        await page.setViewportSize({ width: 1366, height: 700 }); await sleep(900);
+        const thin = await at();
+        check('it stays at the newest line when the window changes size', thin.end < 4 && !thin.down, thin);
+        await page.setViewportSize({ width: 1600, height: 870 }); await sleep(900);
+        check('one endless word does not stretch the chat', await page.evaluate(async () => { mock.state.chat.push({ name: 'Bambi', is_user: false, mes: 'so' + 'o'.repeat(900), extra: {} }); await mock.eventSource.emit(mock.eventTypes.MESSAGE_RECEIVED, 302); await new Promise((r) => setTimeout(r, 400)); const l = document.getElementById('duet-log'); return l.scrollWidth <= l.clientWidth; }));
+        await page.evaluate(() => mock.state.chat.pop());
         check('a long chat opens at the newest line', end.end < 4 && end.h > 3000 && !end.down, end);
         await page.mouse.move(700, 300); await page.mouse.wheel(0, -900); await sleep(300);
         const up = await at();
-        check('the wheel scrolls up, and ↓ Newest shows', end.top - up.top > 600 && up.down, { end, up });
+        check('the wheel scrolls up, and ↓ Newest shows', up.end > 600 && up.down, { end, up });
         const wasLine = await page.evaluate(() => { const l = document.getElementById('duet-log'); l.scrollTop = 50; return null; }); await sleep(300);
         const more = await at();
         check('older lines load as you near the top, without a jump', more.n > up.n && more.top > 600, { up, more, wasLine });
