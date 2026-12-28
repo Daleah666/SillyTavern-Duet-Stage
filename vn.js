@@ -14,6 +14,7 @@ import { ensureFeatures, FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
 import { bootStand, fidget, hop, isBoxed, place, showPicture, tidyPick } from './stand.js';
+import { choiceIdeas, choicesOn, cleanIdeas, tidyChoices, yourLines } from './ideas.js';
 import { bare, dwell, isMoving, makeIdle, mixFor } from './idle.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
@@ -1033,9 +1034,10 @@ function renderSug() {
     if (!box) return;
     const ctx = getCtx();
     if (S.sug.length && (S.sugKey !== sugKeyOf(ctx) || !featureOn(prefs(), 'suggest'))) S.sug = [];
+    S.sugShown = S.sug.length ? S.sug : choiceIdeas(ctx);
     const html = !featureOn(prefs(), 'suggest') ? '' : S.sugBusy
         ? '<span class="wait">Thinking of replies…</span>'
-        : S.sug.map((text, i) => `<button type="button" data-act="use-sug" data-i="${i}">${esc(text)}</button>`).join('');
+        : S.sugShown.map((text, i) => `<button type="button" data-act="use-sug" data-i="${i}">${esc(text)}</button>`).join('');
     if (box.dataset.sig !== html) {
         box.dataset.sig = html;
         box.innerHTML = html;
@@ -1062,22 +1064,29 @@ async function suggest(auto) {
         if (!auto) toast('info', 'Connect an API in SillyTavern first. Suggestions use that connection.');
         return;
     }
+    if (auto && choicesOn(ctx)) return;      /* Choices already makes ideas for this line */
+    S.sugBusy = true;
+    renderComposerState();
+    await whenFree();
+    const talk = getCtx();
+    if (S.busy || !lastSpeakerIsChar(talk)) { S.sugBusy = false; renderComposerState(); return; }
     const you = personaName(ctx);
     const her = last.name || ctx.name2 || 'her';
+    const past = (S.sugPast || []).slice(-9);
     const type = SUG_TYPES.find((t) => t[0] === prefs().sugType) || SUG_TYPES[0];
-    const key = sugKeyOf(ctx);
-    S.sugBusy = true;
+    const key = sugKeyOf(talk);
     S.sug = [];
     renderComposerState();
     try {
-        const raw = await quietAnswer(ctx, `Pause the roleplay. Write three different short replies that ${you} could say next, answering ${her}'s latest line. Style: ${type[2]}. Each reply is one sentence under 18 words, in ${you}'s own voice, first person. Output only the three replies, one per line. No numbering, no quotes, no names, no commentary.`, 140);
-        const list = parseSug(raw);
+        const raw = await quietAnswer(ctx, `Pause the roleplay. Write three different short replies that ${you} could say next, answering ${her}'s latest line. Style: ${type[2]}. Each reply is one sentence under 18 words, in ${you}'s own voice, first person. Output only the three replies, one per line. No numbering, no quotes, no names, no commentary.${past.length ? ` They must be new, nothing like these: ${past.join(' / ')}` : ''}`, 140);
+        const list = cleanIdeas(parseSug(raw), { said: yourLines(talk), max: 3 });
         if (sugKeyOf(getCtx()) !== key) return;   /* the chat moved on while the model was thinking */
         if (!list.length) {
             if (!auto) toast('warning', 'No suggestions came back. Try again, or pick another reply type.');
             return;
         }
         S.sug = list;
+        S.sugPast = [...past, ...list];
         S.sugKey = key;
     } catch (e) {
         console.warn('[st-duet-stage] suggest', e);
@@ -1089,7 +1098,7 @@ async function suggest(auto) {
 }
 
 function useSug(i) {
-    const text = S.sug[Number(i)];
+    const text = (S.sugShown || S.sug)[Number(i)];
     const ta = document.getElementById('duet-ta');
     if (!text || !ta) return;
     ta.value = text;
@@ -2373,6 +2382,8 @@ function linesOf(text) {
 
 function tickOverlays() {
     idleTick();
+    renderSug();
+    tidyChoices(getCtx(), savePrefs);
     const s = prefs();
     const subl = document.getElementById('duet-subl');
     const drift = document.getElementById('duet-drift');
@@ -3160,6 +3171,24 @@ function stGenerating() {
     return !!(stop && getComputedStyle(stop).display !== 'none');
 }
 
+/* one background ask at a time: two at once shorten each other's answers, and SillyTavern drops a Send in between */
+async function whenFree(most = 60000) {
+    const from = Date.now();
+    while (stGenerating() && Date.now() - from < most) await new Promise((done) => setTimeout(done, 250));
+}
+
+/* "Send selected" in Choices clears its ideas and presses Send, which SillyTavern ignores while a background ask runs. Press it again once that ask is done */
+function mindChoiceSend() {
+    setTimeout(async () => {
+        const ta = document.getElementById('send_textarea');
+        const text = ta?.value || '';
+        if (!text.trim() || !stGenerating()) return;
+        toast('info', 'Sending it as soon as the AI is free.');
+        await whenFree();
+        if (ta.value === text) document.getElementById('send_but')?.click();
+    }, 300);
+}
+
 function watchBusy() {
     clearTimeout(S.busyWatch);
     S.busyWatch = setTimeout(function look() {
@@ -3184,6 +3213,7 @@ function afterHerReply() {
     if (hers && prefs().box.voice.auto) sayLine(mesText(last), prefs().box.voice);
     if (!hers && !sugAuto) return;
     setTimeout(async () => {
+        await whenFree();
         if (hers) await fillScene(true).catch((e) => console.warn('[st-duet-stage] scene notes', e));
         if (sugAuto) await suggest(true).catch((e) => console.warn('[st-duet-stage] suggest', e));
     }, 900);
@@ -3199,6 +3229,7 @@ function onStageEvent(key, args) {
         }
         S.busy = true;
         S.quiet = false;
+        S.mainRun = true;
         armTyping(type);
         renderComposerState();
         scheduleRender();
@@ -3206,11 +3237,13 @@ function onStageEvent(key, args) {
         return;
     }
     if (key === 'GENERATION_ENDED' || key === 'GENERATION_STOPPED') {
-        const wasQuiet = S.quiet;
+        /* another extension's background ask can start before her reply has ended, so the first end after a real start is hers */
+        const wasQuiet = !S.mainRun;
+        if (key === 'GENERATION_ENDED') S.mainRun = false;
         clearTimeout(S.busyWatch);
         S.busy = false;
-        S.quiet = false;
-        if (!wasQuiet && key === 'GENERATION_STOPPED') { S.arm = null; typist.finish(); }
+        if (wasQuiet) S.quiet = false;
+        if (key === 'GENERATION_STOPPED') { S.arm = null; typist.finish(); }
         if (!wasQuiet && key === 'GENERATION_ENDED') {
             typist.end();
             const arm = S.arm;
@@ -3222,6 +3255,7 @@ function onStageEvent(key, args) {
     }
     if (key === 'CHAT_CHANGED' || key === 'CHAT_LOADED') {
         S.arm = null;
+        S.sugPast = [];
         typist.finish();
         S.logShow = 120;
         S.logEnd = true;
@@ -3291,6 +3325,7 @@ export function bootVn(api) {
         if (S.drawer === 'chats') fillChatList();
         if (S.drawer === 'library') fillLibrary().catch((e) => console.warn('[st-duet-stage] library', e));
     });
+    document.addEventListener('click', (ev) => { if (ev.target.closest?.('.st-choices-send-selected')) mindChoiceSend(); }, true);
     document.addEventListener('pointerdown', (ev) => {
         if (S.pop.kind && !ev.target.closest?.('#duet-pop, [data-pop]')) { S.pop.kind = ''; renderPop(); }
     }, true);

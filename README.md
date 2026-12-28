@@ -83,6 +83,10 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 - **You on stage** (switch). Your character stands between the info panel and the chat when the window has room for all three, otherwise you are a card in the info panel.
 - **What's new** (`whatsnew.js`). Add a block on top with every version; a unit test checks it matches the manifest.
 
+## Reply ideas (0.9.1)
+
+`ideas.js`. The row above the chat box shows the ideas SillyTavern-Choices made for her newest line, or your own from ✨. Sets for older lines, stuck lines ("la lala la lala") and lines you already said are left out. Background asks run one at a time, because two at once shorten each other's answers and make SillyTavern drop a Send. A *Send selected* that was dropped is pressed again when the AI is free. What Choices saved on the chat is only read; its send template loses its backticks.
+
 ## Her idle loop (0.9.0)
 
 Between messages she plays her own moving clips (gif, webp, apng), one after another, and never the same one twice in a row. Her line's expression, or a tap on her, takes over for a moment and then she returns to the loop. The timing follows Duet Staging's idle rotation. After a sad or angry line she keeps to her calm clips. Characters without moving clips keep their stills with a soft movement. A clip that has been moved away is skipped. No file is changed. Everything is under Idle pose in the chat box tools, and Calm holds one still pose.

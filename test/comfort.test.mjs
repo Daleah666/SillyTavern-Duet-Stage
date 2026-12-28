@@ -7,6 +7,7 @@ import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js'
 import { plainTopic, softenPrompt } from '../backstage.js';
 import { dice, emojiFor, styleFor, typoOf } from '../livetype.js';
 import { dwell, loopPrefs, makeIdle, mixFor, nextClip } from '../idle.js';
+import { choiceIdeas, cleanIdeas, isStuck } from '../ideas.js';
 import { planYou } from '../stand.js';
 import { planRoom } from '../windows.js';
 import { NEWS } from '../whatsnew.js';
@@ -198,4 +199,14 @@ test('a feeling takes over for a moment, waits for its name, and then she rests 
     t = 54000; me.tick(); assert.equal(me.phase(), 'feel');
     const now = me.current(); me.drop(now); assert.notEqual(me.clip(mix, 20000), now, 'a missing file is skipped');
     assert.deepEqual(loopPrefs({ loop: { pace: 'x', stay: 900 } }), { on: true, pace: 'normal', stay: 60, move: 'sway', out: {} });
+});
+
+test('reply ideas: no stuck lines, no repeats, only for her newest line', () => {
+    for (const t of ['Give lala lala la lala la lala la lala', "Who's lala lala lala lala lala lala", 'I feel laLALA', 'ILALALA', 'so so so so good']) assert.ok(isStuck(t), t);
+    for (const t of ["Who's the real man in your phone right now?", 'Am I your favorite little zero today?', 'Tell me more about it, and tell me slowly.', 'No, no. Come here.', 'Ha ha, very funny']) assert.ok(!isStuck(t), t);
+    assert.deepEqual(cleanIdeas(['`Hi there.`', 'hi there', 'A. "Come closer."', 'Already said it'], { said: ['Already said it!'] }), ['Hi there.', 'Come closer.']);
+    const ctx = { extensionSettings: { sillytavern_choices: { enabled: true } }, chat: [{ mes: 'a' }, { is_user: true, mes: 'b' }, { mes: 'c' }], chatMetadata: { st_choices: { 0: ['old one'], 2: ['new one'] } } };
+    assert.deepEqual(choiceIdeas(ctx), ['new one']);
+    ctx.chat.push({ is_user: true, mes: 'd' });
+    assert.deepEqual(choiceIdeas(ctx), []);
 });

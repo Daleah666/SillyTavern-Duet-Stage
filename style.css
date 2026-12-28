@@ -1714,3 +1714,7 @@ body.st-duet-vn #ssp-info#ssp-info { left: var(--duet-notes-l, 0px) !important; 
 #duet-vn .dv-mix { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; padding: 0; border: 1px solid var(--edge2); border-radius: 50%; background: var(--box2); color: var(--muted); font-size: 0.95rem; line-height: 1; }
 #duet-vn .dv-mix[aria-pressed="true"] { background: var(--pink); color: var(--pink-ink); }
 @media (prefers-reduced-motion: reduce) { .dv-fig[data-move] .dv-stand img { animation: none; } .dv-stand { transition: none; } }
+
+/* ---------- 0.9.1: reply ideas ---------- */
+/* Choices keeps its sets for older lines; only the newest line's ideas are any use */
+#chat .mes:not(.last_mes) .st-choices-container, #chat .mes[is_user="true"] .st-choices-container { display: none !important; }

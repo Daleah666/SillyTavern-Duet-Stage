@@ -1,5 +1,6 @@
 /* What's new: newest first, a few plain lines each. Add a block here with every version Del will notice. */
 export const NEWS = [
+    { v: '0.9.1', day: 'Dec 27, 2026', title: 'Reply ideas work again', lines: ['💬 The ideas for her newest line show above your chat box, new ones after every reply', '🧹 Old and broken ideas no longer come back', '📨 An idea you tap while the AI is busy is sent as soon as it is free'] },
     { v: '0.9.0', day: 'Dec 27, 2026', title: 'She keeps moving', lines: ['🔁 Her moving idles play as her default loop, one after another', '💗 A feeling or a tap takes over for a moment, then she goes back to the loop', '🧘 Idle pose has the pace, how she moves, and which clips are in her loop'] },
     { v: '0.8.0', day: 'Dec 27, 2026', title: 'She types live', lines: ['⌨️ She pauses, deletes, fixes typos and picks an emoji. Tap her bubble to skip', '✦ Look has the on/off switch, the speed and her typing style', '🎭 She acts on her feelings and no longer reads out her meters'] },
     { v: '0.7.3', day: 'Dec 27, 2026', title: 'Card creator closes too', lines: ['❌ The Card creator window closes with ✕ or Esc', '📜 The chat opens at the newest line, and very long words wrap'] },

@@ -306,6 +306,32 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         check('the switch under Look turns it off, emoji too', await page.evaluate(() => !document.querySelector('.is-typing') && !document.querySelector('.dv-emo') && /No show/.test(document.querySelector('.dv-turn[data-live] .body').textContent)));
         const sent = await page.evaluate(async () => { const d = { prompt: 'Story so far.\n<bst_inject_block>\n<BST_TRACKER_STATE>\n- Bambi: trust=50; desire=33; mood=Playful\n</BST_TRACKER_STATE>\n</bst_inject_block>\nBambi:' }; await mock.eventSource.emit(mock.eventTypes.GENERATE_AFTER_COMBINE_PROMPTS, d); const c = { chat: [{ role: 'system', content: d.prompt.replace('Story', 'x') }, { role: 'system', content: '<bst_inject_block>\n<BST_TRACKER_STATE>\n- Bambi: trust=95\n</BST_TRACKER_STATE>\n</bst_inject_block>' }] }; await mock.eventSource.emit(mock.eventTypes.CHAT_COMPLETION_PROMPT_READY, c); return [d.prompt, c.chat[1].content]; });
         check('numbers become feelings in both kinds of prompt', /^Story so far\./.test(sent[0]) && /Bambi:$/.test(sent[0]) && !/\d|bst|tracker/i.test(sent.join(' ')) && /starting to open up/.test(sent[0]) && /trusts them completely/.test(sent[1]), sent);
+        // reply ideas, next to SillyTavern-Choices (0.9.1)
+        {
+        await open('idle=1&hearts=1&choices=1', 1600, 870); await sleep(1300);
+        const ideas = () => page.evaluate(() => [...document.querySelectorAll('#duet-sug button')].map((x) => x.textContent));
+        check("another extension's leftover ideas for an older line are not offered", (await ideas()).length === 0 && await page.evaluate(() => getComputedStyle(document.querySelector('.st-choices-container')).display === 'none'), await ideas());
+        await page.fill('#duet-ta', 'Hi.'); await page.click('#duet-send'); await sleep(700);
+        check('her reply ends for the stage while the ideas are still being made', await page.evaluate(() => !!document.querySelector('.is-typing')) && !(await page.evaluate(() => window.quietMost > 1)));
+        await sleep(6500);
+        const first = await ideas();
+        check('the ideas for her newest line show in the Duet chat, without the broken one or the backticks', first.length === 3 && /round 1/.test(first[0]) && first[1] === 'Can I sit closer?', first);
+        check('one background ask at a time: ideas first, then the scene notes', await page.evaluate(() => window.quietMost === 1 && window.calls.filter((c) => c[0] === 'quiet-scene').length === 1 && window.calls.filter((c) => c[0] === 'quiet').length === 0), await page.evaluate(() => [window.quietMost, window.calls.filter((c) => /quiet/.test(c[0])).map((c) => c[0])]));
+        await page.screenshot({ path: path.join(out, 'ideas.png') });
+        await page.click('#duet-sug button:nth-child(2)');
+        check('a tap puts the idea in the box', await page.evaluate(() => document.getElementById('duet-ta').value === 'Can I sit closer?'));
+        await page.click('#duet-send'); await sleep(400);
+        check('they clear when you send', (await ideas()).length === 0, await ideas());
+        await sleep(2600);
+        const second = await ideas();
+        check('the next reply brings new ideas, and not the line you just used', /round 2/.test(second[0]) && !second.includes('Can I sit closer?'), second);
+        await page.evaluate(() => { document.getElementById('mes_stop').style.display = 'flex'; document.querySelector('.last_mes .st-choices-send-selected').click(); });
+        await sleep(800); await page.evaluate(() => { document.getElementById('mes_stop').style.display = 'none'; }); await sleep(700);
+        const sends = await page.evaluate(() => window.calls.filter((c) => c[0] === 'send_but').map((c) => c[1]));
+        check('a Send that SillyTavern dropped goes out once the AI is free', sends.join() === 'dropped,sent', sends);
+        check('ideas go out as words, not as code', await page.evaluate(() => window.mock.state.extensionSettings.sillytavern_choices.llm_prompt_impersonate === '{{suggestionText}}'));
+        }
+        await open('idle=1&hearts=1', 1600, 870);
         // what's new
         check("What's new has a dot until you open it", await page.evaluate(() => document.getElementById('duet-news-btn').classList.contains('has-news')));
         await page.click('#duet-news-btn'); await sleep(400);
