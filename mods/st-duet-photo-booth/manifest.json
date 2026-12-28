@@ -1,0 +1,11 @@
+{
+    "display_name": "Duet Photo Booth",
+    "loading_order": 210,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Companion Project",
+    "version": "1.2.0",
+    "auto_update": false
+}

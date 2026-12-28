@@ -25,6 +25,8 @@ export const FEATURES = [
     { id: 'drive', label: 'Drive sync', blurb: 'Save and load cast, cards, memory, sprites and subliminals on Google Drive.' },
     { id: 'mirror', label: 'Mirror', blurb: 'The mirror page.' },
     { id: 'suggest', label: 'Reply suggestions', blurb: 'The ✨ button and the three suggested replies. They use the AI connection SillyTavern already has.' },
+    { id: 'modmemory', label: 'Memory mod', blurb: 'Your girls remember things by themselves, and the backstage helper. Press F5 after switching.' },
+    { id: 'modbooth', label: 'Photo Booth mod', blurb: 'The picture and GIF maker. Press F5 after switching.' },
     { id: 'link', label: 'Duet Staging link', blurb: 'The link button in the top bar and the live link with the Duet Staging page.' },
 ];
 

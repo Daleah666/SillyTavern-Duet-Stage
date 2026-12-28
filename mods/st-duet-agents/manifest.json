@@ -1,0 +1,14 @@
+{
+    "display_name": "Duet Agents (backstage helper)",
+    "loading_order": 240,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Companion Project",
+    "version": "1.1.0",
+    "auto_update": false,
+    "minimum_client_version": "1.19.0",
+    "generate_interceptor": "duetAgentsInterceptor",
+    "hooks": { "clean": "onClean" }
+}
