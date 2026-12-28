@@ -10,13 +10,15 @@
  * Card Creator can still insert tabs in front of #duet-rail-body.
  */
 
-import { FEATURES, featureOn, setFeature } from './features.js';
+import { ensureFeatures, FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
 import { bootStand, isBoxed, place, showPicture, tidyPick } from './stand.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
 import { shelfHTML } from './librarylook.js';
+import { bootWindows } from './windows.js';
+import { NEWS, newsHTML } from './whatsnew.js';
 import { TOOL_ICONS, boxPrefs, hush, popHTML, sayLine, short, sizeOf } from './chatbox.js';
 import {
     beginSignIn,
@@ -68,7 +70,6 @@ const S = {
     busy: false,
     quiet: false,
     listening: false,
-    showAll: false,
     timer: 0,
     overlayTimer: 0,
     bound: false,
@@ -83,6 +84,8 @@ const S = {
     relOpen: false,
     cast: { open: '', picking: false, picked: new Set(), sure: false, drag: '' },
     lib: { filter: 'all', edit: false, sure: '' },
+    logShow: 120,
+    logEnd: true,
     pop: { kind: '', bgs: null, idles: null },
 };
 
@@ -395,6 +398,7 @@ function mount() {
     <button type="button" data-act="nav" data-nav="inner" data-feature="inner">${icon('pen')}<span class="lbl">Inner voice</span></button>
     <button type="button" data-act="nav" data-nav="solo" data-feature="solo">${icon('panel')}<span class="lbl">Solo Stage</span></button>
     <button type="button" data-act="nav" data-nav="more">${icon('dots')}<span class="lbl">More</span></button>
+    <button type="button" id="duet-news-btn" data-act="nav" data-nav="updates" title="What's new">${icon('spark')}<span class="lbl">What's new</span></button>
   </nav>
   <div class="dv-sec lbl"><i></i>Characters</div>
   <div id="duet-recent" class="dv-recent lbl" aria-label="Recent characters"></div>
@@ -406,13 +410,14 @@ function mount() {
 <div id="duet-scene">
   <div id="duet-bg" class="dv-bg" aria-hidden="true"></div>
   <div id="duet-her" class="dv-her" aria-hidden="true"></div>
-  <figure class="dv-fig l" id="duet-fig-l"></figure>
+  <figure class="dv-fig l" id="duet-fig-l" data-act="nav" data-nav="cast" data-side="l" title="You. Tap to change"></figure>
   <figure class="dv-fig r" id="duet-fig-r"></figure>
   <aside id="duet-game" class="dv-game" aria-label="Game panel" hidden></aside>
   <div id="duet-subl" hidden></div>
   <div id="duet-drift" hidden></div>
   <div id="duet-banner" class="dv-banner" hidden></div>
   <section id="duet-log" class="dv-log" aria-live="polite" aria-label="Conversation"></section>
+  <button type="button" id="duet-down" class="dv-down" data-act="log-down" aria-label="Back to the newest line" hidden>↓ Newest</button>
   <form id="duet-composer" class="dv-composer" autocomplete="off">
     <header class="dv-bar">
       <button type="button" class="dv-chars" data-act="nav" data-nav="cast" data-feature="cast" data-duet-tip="Characters: choose who you're talking to">
@@ -574,6 +579,7 @@ function renderChrome() {
     document.querySelectorAll('#duet-nav [data-nav]').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.getAttribute('data-nav') === S.drawer && S.drawer !== ''));
     });
+    document.getElementById('duet-news-btn')?.classList.toggle('has-news', prefs().seenNews !== NEWS[0].v);
     renderRecent();
     renderComposerState();
     const scene = document.getElementById('duet-scene');
@@ -621,6 +627,14 @@ function sceneFillOn(ctx) {
     return habitOn(ctx) && featureOn(prefs(), 'scenefill');
 }
 
+/* your own character, for windows with no room to stand beside the chat */
+function youCard(ctx) {
+    const mine = prefs().leftAvatar ? charByAvatar(ctx, prefs().leftAvatar) : null;
+    const key = currentPersonaKey(ctx);
+    const src = mine ? thumb('avatar', mine.avatar) : key ? thumb('persona', key) : '';
+    return `<button type="button" class="dv-youcard" data-act="nav" data-nav="cast" data-side="l">${src ? `<img alt="" src="${esc(src)}">` : ''}<span><small>You</small><b>${esc(mine?.name || personaName(ctx))}</b></span><em>Change</em></button>`;
+}
+
 function gameHTML(ctx, ch) {
     const chat = Array.isArray(ctx.chat) ? ctx.chat : [];
     const said = chat.filter((m) => m && !m.is_system);
@@ -651,6 +665,7 @@ function gameHTML(ctx, ch) {
     const fill = auto ? `<button type="button" class="dv-fill" data-act="scene-fill"${S.fillBusy ? ' disabled' : ''}>${S.fillBusy ? 'Reading the scene…' : '↻ Read the scene now'}</button>` : '';
     return `<header class="dv-ih"><b>${esc(name)}</b><span id="duet-game-bond">${relNow.icon} ${esc(relNow.label)}</span></header>
 <div class="dv-ib">
+${featureOn(prefs(), 'youfig') ? youCard(ctx) : ''}
 ${relHTML({ rel, open: S.relOpen, esc })}
 <section class="dv-isec"><h4 data-g="◐">Scene ${by('scene')}</h4><textarea id="duet-note-scene" data-note="scene" rows="3" maxlength="200" placeholder="${hint}" aria-label="Scene">${esc(notes.scene || '')}</textarea>${fill}</section>
 <section class="dv-isec"><h4 data-g="💗">Right now</h4><div class="dv-ibox">${field('mood', 'Mood', 40, mood)}${field('bond', 'Vibe', 48, stage)}${bars}</div></section>
@@ -1077,10 +1092,10 @@ function logHTML() {
     if (!chat.length) {
         return `<div class="dv-empty"><b>${esc(them?.name || ctx.name2 || 'Chat')}</b><p>No lines yet. Say something, or press Continue and SillyTavern will ask the connected model to begin.</p></div>`;
     }
-    const start = S.showAll || chat.length <= 120 ? 0 : chat.length - 120;
+    const start = Math.max(0, chat.length - Math.max(120, S.logShow));
     const parts = [];
     if (start > 0) {
-        parts.push(`<button type="button" class="dv-earlier" data-act="earlier">Show earlier lines (${start})</button>`);
+        parts.push(`<button type="button" class="dv-earlier" data-act="earlier">↑ Earlier lines (${start})</button>`);
     }
     for (let i = start; i < chat.length; i++) {
         parts.push(turnHTML(chat[i], i, i === chat.length - 1));
@@ -1113,10 +1128,30 @@ function renderLog() {
     if (!log) return;
     const html = logHTML();
     if (html === S.logSig) return;
-    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+    const nearBottom = S.logEnd || log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+    S.logEnd = false;
     S.logSig = html;
     log.innerHTML = html;
     if (nearBottom) log.scrollTop = log.scrollHeight;
+    logEdge();
+}
+
+/* reading back: another 80 lines above, with the line you were on staying put */
+function olderLines() {
+    const log = document.getElementById('duet-log');
+    const total = (getCtx().chat || []).length;
+    if (!log || total <= Math.max(120, S.logShow)) return;
+    const fromEnd = log.scrollHeight - log.scrollTop;
+    S.logShow = Math.max(120, S.logShow) + 80;
+    S.logSig = '';
+    renderLog();
+    log.scrollTop = log.scrollHeight - fromEnd;
+}
+
+function logEdge() {
+    const log = document.getElementById('duet-log');
+    const down = document.getElementById('duet-down');
+    if (log && down) down.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
 }
 
 let spriteToken = 0;
@@ -1135,7 +1170,8 @@ async function renderSprites() {
     const lastThem = [...chat].reverse().find((m) => m && !m.is_user && !m.is_system);
     await paintFigure('duet-fig-l', leftChar, {
         fallbackName: personaName(ctx),
-        fallbackUrl: thumb('persona', currentPersonaKey(ctx)),
+        fallbackUrl: leftChar ? '' : thumb('persona', currentPersonaKey(ctx)),
+        full: leftChar ? `/characters/${encodeURIComponent(leftChar.avatar)}` : (currentPersonaKey(ctx) ? `/User Avatars/${encodeURIComponent(currentPersonaKey(ctx))}` : ''),
         mood: moodIn(mesText(lastYou)),
         expression: null,
     }, token);
@@ -1345,6 +1381,7 @@ function openDrawer(name, side) {
         return;
     }
     S.drawer = name || '';
+    if (name === 'updates' && prefs().seenNews !== NEWS[0].v) { prefs().seenNews = NEWS[0].v; savePrefs(); }
     S.drawerDirty = true;
     renderDrawer();
     renderChrome();
@@ -1397,7 +1434,7 @@ function drawerTitle(kind) {
         case 'more': return 'More';
         case 'settings': return 'Settings';
         case 'experimental': return 'Experimental';
-        case 'updates': return 'Updates';
+        case 'updates': return 'What\'s new';
         case 'drive': return 'Drive';
         case 'mirror': return 'Mirror';
         default: return 'Duet';
@@ -1417,7 +1454,7 @@ function drawerBody(kind) {
         case 'more': return moreHTML();
         case 'settings': return settingsHTML();
         case 'experimental': return experimentalHTML();
-        case 'updates': return updatesHTML();
+        case 'updates': return newsHTML(esc);
         case 'drive': return driveHTML();
         case 'mirror': return mirrorHTML();
         default: return '';
@@ -1639,7 +1676,6 @@ function moreHTML() {
     return `<div class="dv-list">
 <button type="button" data-act="nav" data-nav="settings">Settings</button>
 <button type="button" data-act="nav" data-nav="experimental">Experimental</button>
-<button type="button" data-act="nav" data-nav="updates">Updates</button>
 <button type="button" data-act="nav" data-nav="drive" data-feature="drive">Drive</button>
 <button type="button" data-act="nav" data-nav="mirror" data-feature="mirror">Mirror</button>
 <a href="https://github.com/Daleah666/SillyTavern-Card-Creator" target="_blank" rel="noopener">Character card extension</a>
@@ -1680,18 +1716,6 @@ function experimentalHTML() {
 <li>Desktop notifications and the muse visit physics</li>
 </ul>
 <p class="dv-note">Sprites, cards, chats, memory and generation use SillyTavern instead.</p>`;
-}
-
-function updatesHTML() {
-    return `<p class="dv-note"><b>0.7.1</b> — Duet Staging's chat box buttons are here: her pictures, background, voice, look, tall or short chat, tuck away, the info panel switch, a token meter, and Idle pose under the box. The colors, glass and glow match it too.</p>\n<p class="dv-note"><b>0.7.0</b> — She keeps one steady picture that fades when her mood changes, skips pictures with a square behind them, and steps aside when a menu opens. Drag her anywhere; the little bar under her flips, sizes and resets. The Library is colored by feeling, and a tap makes her wear a picture. Cast has folders: drag one character onto another. You two: tap to set where you stand, or let it guess.</p>
-<p class="dv-note"><b>0.5.0</b> — The game panel follows the chat. After each of her replies, one quiet ask to the AI SillyTavern is connected to fills in the scene, her mood, your quest and where you two stand. Type in any of them and it stays yours; empty it and the AI takes it back. ↻ Read the scene now asks straight away. The placeholder level is gone. Settings → Scene notes by AI switches the asking off.</p>
-<p class="dv-note"><b>0.4.0</b> — The talk layout, on whenever someone is on stage: she has the right panel with her idle clips and the conversation, and your game panel sits on the left (level, Card Creator's Right now bars, a quest for this chat, stats). Settings → Talk layout switches it off.</p>
-<p class="dv-note"><b>0.3.3</b> — ✨ suggestions and the inner voice now work on models that always think first (GLM): if the short ask comes back empty, it asks once more with room to think, then remembers for that connection.</p>
-<p class="dv-note"><b>0.3.2</b> — With a thinking model (Qwen 3, GLM), ✨ suggestions and the inner voice now use only the answer, never the model's scratch notes.</p>
-<p class="dv-note"><b>0.3.1</b> — The Duet Staging look: the same fonts, pink name plates, glass chat box, her big on the right with her name behind her, and the little bar under the box (ST chat, Calm, Settings). New: ✨ suggests three replies in the style you pick beside Reroll. The live link with Duet Staging through the Duet Stage Companion. Reply suggestions and the link each have their own switch under Settings. Everything from 0.3.0 is still here.</p>
-<p class="dv-note"><b>0.3.0</b> — Google Drive save and load for cast, cards, memory, sprites and subliminals. Library import from the Claude index, from Drive, and from a bulk upload. Each feature has its own on/off switch. Pictures keep their original size.</p>
-<p class="dv-note"><b>0.2.0</b> — Duet Stage inside SillyTavern. Two-character stage, Cast, Card, chats, memory, sprite library, subliminals, inner voice, solo view. Send, Continue and Reroll use the connection you already set in SillyTavern.</p>
-<p class="dv-note"><b>0.1.1</b> — Chat column, dock, stow, text scale, expression sprite, side panel for other extensions.</p>`;
 }
 
 function driveHTML() {
@@ -2626,7 +2650,8 @@ const actions = {
     stop: () => stop(),
     mic: () => toggleMic(),
     muse: () => museSay(),
-    earlier: () => { S.showAll = true; S.logSig = ''; renderLog(); },
+    earlier: () => olderLines(),
+    'log-down': () => { const log = document.getElementById('duet-log'); if (log) log.scrollTop = log.scrollHeight; },
     'swipe-left': () => swipe('left'),
     'swipe-right': () => swipe('right'),
     'cast-side': (el) => { S.castSide = el.dataset.side === 'l' ? 'l' : 'r'; S.drawerDirty = true; renderDrawer(); },
@@ -2813,6 +2838,7 @@ function onChange(ev) {
     const id = ev.target?.id;
     if (id === 'duet-solo') {
         prefs().solo = !!ev.target.checked;
+        ensureFeatures(prefs()).youfig = !prefs().solo;
         savePrefs();
         renderChrome();
     } else if (ev.target?.dataset?.note && ev.target.closest('#duet-game')) {
@@ -2913,12 +2939,18 @@ function bindEvents() {
             document.getElementById('duet-search')?.focus();
             return;
         }
-        if (ev.key === 'Escape') {
-            if (S.pop.kind) { S.pop.kind = ''; renderPop(); }
-            else if (S.drawer) closeDrawer();
-            else closeFind();
-        }
     });
+    bootWindows(() => {
+        const find = document.getElementById('duet-find');
+        if (S.pop.kind) { S.pop.kind = ''; renderPop(); return true; }
+        if (find && !find.hidden) { closeFind(); return true; }
+        if (S.drawer) { closeDrawer(); return true; }
+        return false;
+    });
+    document.getElementById('duet-log')?.addEventListener('scroll', (ev) => {
+        if (ev.target.scrollTop < 60 && ev.target.scrollHeight > ev.target.clientHeight + 60) olderLines();
+        logEdge();
+    }, { passive: true });
     document.getElementById('duet-log')?.addEventListener('wheel', (ev) => {
         if (!ev.ctrlKey) return;
         ev.preventDefault();
@@ -2989,7 +3021,8 @@ function onStageEvent(key, args) {
         return;
     }
     if (key === 'CHAT_CHANGED' || key === 'CHAT_LOADED') {
-        S.showAll = false;
+        S.logShow = 120;
+        S.logEnd = true;
         S.logSig = '';
         S.relOpen = false;
         applyMemory();
@@ -3065,6 +3098,7 @@ export function bootVn(api) {
         save: savePrefs,
         on: () => featureOn(prefs(), 'stepaside') && habitOn(getCtx()) && document.body.classList.contains('st-duet-vn'),
         turns: () => prefs().standTurns !== false,
+        you: () => featureOn(prefs(), 'youfig'),
     });
     /* SillyTavern settles on her expression a moment after the line lands. Follow it then, not at the next click */
     const holder = document.getElementById('expression-holder');

@@ -87,7 +87,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             // 0.3.0 features are still wired in
             await page.click('#duet-under [data-nav="settings"]'); await sleep(400);
             const toggles = await page.evaluate(() => [...document.querySelectorAll('#duet-drawer [data-feature-toggle]')].map((x) => x.getAttribute('data-feature-toggle') + (x.checked ? '+' : '-')));
-            check(L, 'Settings lists 19 switches, all on, with suggestions, the link, the talk layout and the scene notes', toggles.length === 19 && toggles.every((t) => t.endsWith('+')) && toggles.includes('suggest+') && toggles.includes('link+') && toggles.includes('habit+') && toggles.includes('scenefill+'), toggles);
+            check(L, 'Settings lists 20 switches, all on, with suggestions, the link, the talk layout and the scene notes', toggles.length === 20 && toggles.every((t) => t.endsWith('+')) && toggles.includes('suggest+') && toggles.includes('link+') && toggles.includes('habit+') && toggles.includes('scenefill+'), toggles);
             await page.screenshot({ path: path.join(out, `${L}-settings.png`) });
 
             await page.click('#duet-drawer [data-feature-toggle="suggest"]'); await sleep(400);

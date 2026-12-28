@@ -75,6 +75,14 @@ The first of four small pieces that bring the Duet Staging page's look here (nex
 - **Token meter:** her card, the chat and the memory against SillyTavern's context size. SillyTavern's own token counts where it has them, else characters / 3.8, so it is an estimate; lorebooks are not in it.
 - **Voice** is the browser's own reader. Nothing is sent anywhere by this extension, though some browser voices are online ones. Reading every new line is off until switched on.
 
+## Windows, scrolling, you (0.7.2)
+
+- **Every ✕ closes** (`windows.js`). Three causes, seen in Del's SillyTavern: the Chat pill (moved by a Custom CSS line) sat on the drawer's ✕; Card Creator's side docks set `display: flex` on themselves, which beats the `hidden` their ✕ sets; and the Card creator window hides the header that holds its ✕. `planRoom()` now keeps docks, drawer and pill apart, on small windows the right dock waits while a drawer is open, and the Card creator window gets its own *✕ Close*.
+- **Esc** closes one window at a time, top one first, including the ones from her other extensions. It clicks the window's own close button.
+- **Reading back.** The log used `justify-content: flex-end`, and a browser cannot scroll to what that pushes out at the top. Now the first line has an auto margin. Older lines load 80 at a time near the top; *↓ Newest* jumps back.
+- **You on stage** (switch). Your character stands between the info panel and the chat when the window has room for all three, otherwise you are a card in the info panel.
+- **What's new** (`whatsnew.js`). Add a block on top with every version; a unit test checks it matches the manifest.
+
 ## The Duet Staging link (sync.js, 0.3.1)
 
 With the **Duet Stage Companion** Chrome extension (0.2.0+, `chrome-companion/` in the desktop-companion repo) installed, a 🔗 button appears in SillyTavern's top bar. Open Duet Staging (the Claude page) in another tab of the same Chrome and the dot turns green. From then on:

@@ -184,10 +184,33 @@ function home() {
     return st;
 }
 
+/* You stand left of the chat when the window has room for you, the chat and her. 0 when it does not */
+export function planYou({ from, to, chat, height }) {
+    const w = Math.round(Math.min(340, Math.max(200, height * 0.36)));
+    return to - from - chat - w - 90 >= 420 ? w : 0;
+}
+
+function youRoom(box, blocks, scene) {
+    let w = 0;
+    if (api.you?.()) {
+        const comp = document.getElementById('duet-composer');
+        const from = blocks.filter(([a]) => a < box.width * 0.2).reduce((m, [, b]) => Math.max(m, b), 0);
+        const to = blocks.filter(([a]) => a > box.width * 0.4).reduce((m, [a]) => Math.min(m, a), box.width);
+        const held = comp?.style.width;
+        if (held) comp.style.removeProperty('width');
+        w = planYou({ from, to, chat: comp?.offsetWidth || 720, height: box.height });
+        if (held) comp.style.setProperty('width', held, 'important');
+    }
+    scene.classList.toggle('is-you', w > 0);
+    if (w) scene.style.setProperty('--you-w', `${w}px`);
+    return w;
+}
+
 function release(fig) {
     for (const p of ['left', 'right', 'width', 'height']) fig.style.removeProperty(p);
     for (const id of ['duet-log', 'duet-composer', 'duet-under']) document.getElementById(id)?.style.removeProperty('width');
     fig.classList.remove('is-placed', 'is-behind', 'is-turned');
+    document.getElementById('duet-scene')?.classList.remove('is-you');
     sig = '';
 }
 
@@ -215,15 +238,17 @@ export function place(force) {
         }
     }
     const st = home();
+    const you = youRoom(box, blocks, scene);
     const log = document.getElementById('duet-log');
     const composer = document.getElementById('duet-composer');
-    const nowSig = JSON.stringify([Math.round(box.width), Math.round(box.height), blocks, st.x, st.size, st.flip, menu, fig.dataset.pic || '']);
+    const nowSig = JSON.stringify([Math.round(box.width), Math.round(box.height), blocks, st.x, st.size, st.flip, menu, you, fig.dataset.pic || '']);
     if (!force && nowSig === sig) return;
     sig = nowSig;
     /* measure the chat at its own width first */
     for (const el of [log, composer, document.getElementById('duet-under')]) el?.style.removeProperty('width');
     const c = shown(composer) || shown(log);
     const chat = c ? [c.left - box.left, c.right - box.left + 12] : [0, 0];
+    if (you) blocks.push([0, Math.round(chat[0])]);
     const tall = box.height * 0.95 * st.size;
     const want = Math.min(tall, box.width * 0.6);
     const plan = planStand({ width: box.width, blocks, chat, want, x: st.x === null ? null : st.x * box.width });

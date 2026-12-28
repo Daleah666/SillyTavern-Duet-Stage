@@ -847,7 +847,6 @@ body.duet-panel-open .dv-fig.r {
     right: max(12px, 16vw);
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
     gap: 10px;
     overflow: auto;
     padding: 8px;
@@ -1626,3 +1625,54 @@ body.duet-panel-open #duet-scene.is-habit .dv-fig.r { right: var(--duet-panel-w,
 @container dvbox (max-width: 440px) { #duet-vn .dv-count { padding: 6px 2px; } #duet-vn .dv-count, #duet-vn .dv-dots3 { margin-right: auto; } #duet-vn #duet-sug-btn { margin-right: 0; } }
 @container dvbox (max-width: 330px) { #duet-vn .dv-bar .dv-ic { width: 28px; } }
 @media (prefers-reduced-motion: reduce) { .dv-bg, .dv-count u { transition: none; } }
+
+/* ---------- 0.7.2: windows that close, a chat that scrolls, you on your side ---------- */
+
+/* the lines used to be pushed down with justify-content: flex-end, and a browser cannot scroll to what that pushes out at the top */
+#duet-log { overscroll-behavior: contain; }
+#duet-log > :first-child { margin-top: auto; }
+#duet-log > * { flex: none; }
+#duet-vn .dv-down { position: absolute; z-index: 7; left: calc(var(--gw, 0px) + max(28px, calc(var(--sw, 100%) * 0.04)) + 12px); bottom: calc(var(--duet-comp-h, 150px) + 74px); padding: 7px 16px; border: 1px solid color-mix(in srgb, var(--rc) 55%, var(--edge2)); border-radius: 999px; background: var(--box2); box-shadow: 0 0 18px -6px var(--rc); font-weight: 600; }
+#duet-vn .dv-down[hidden], #duet-scene.is-tucked .dv-down { display: none; }
+#duet-scene.is-you .dv-down { left: calc(var(--gw) + var(--you-w) + 56px) !important; }
+
+/* Card Creator's side docks set display: flex on themselves, which beats the hidden attribute their ✕ sets */
+.stcc-dock[hidden], body.duet-dock-waits #stcc-dock-right { display: none !important; }
+#duet-vn .dv-drawer-head { position: sticky; z-index: 5; top: -12px; margin: -12px -12px 0; padding: 12px; background: rgba(15, 17, 24, 0.97); border-radius: 18px 18px 0 0; }
+#duet-vn .dv-drawer-head button { width: 38px; height: 38px; margin-left: auto; flex: none; }
+#duet-vn .dv-drawer-head button:hover { border-color: var(--pink); box-shadow: 0 0 16px -4px var(--pink); }
+#stcc-tabs .duet-sp-x { margin-left: auto; border-color: rgba(255, 140, 200, 0.7); font-weight: 700; }
+/* doubled ids: these have to win over positions written in SillyTavern's own Custom CSS box */
+body.st-duet-on.st-duet-vn.duet-stowed #duet-stow-tab#duet-stow-tab { z-index: 3002; left: auto !important; right: var(--duet-pill-r, 18px) !important; }
+body.duet-pill-off #duet-stow-tab#duet-stow-tab { display: none !important; }
+body.st-duet-vn #duet-vn #duet-drawer#duet-drawer { right: calc(var(--duet-panel-w, 0px) + var(--duet-dock-r, 0px) + 8px) !important; }
+body.st-duet-vn.duet-shifted #duet-vn#duet-vn { left: var(--duet-l) !important; right: 0 !important; width: auto !important; }
+body.st-duet-vn #ssp-info#ssp-info { left: var(--duet-notes-l, 0px) !important; }
+
+/* you */
+#duet-scene.is-habit.is-you .dv-fig.l { display: flex; left: calc(var(--gw) + 18px); bottom: 46px; width: var(--you-w); height: min(74%, calc(var(--you-w) * 1.8)); z-index: 1; cursor: pointer; pointer-events: auto; }
+#duet-scene.is-habit.is-you :is(#duet-log, #duet-composer, #duet-under) { left: calc(var(--gw) + var(--you-w) + 44px); }
+#duet-scene.is-you .dv-fig.l .dv-stand img { animation: none; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--lc) 40%, transparent)); }
+#duet-scene.is-you .dv-fig.l:not(.is-sprite) .dv-stand img { left: 0; bottom: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; translate: none; object-fit: cover; object-position: top; border: 1px solid color-mix(in srgb, var(--lc) 60%, var(--edge2)); border-radius: 22px; box-sizing: border-box; }
+#duet-scene.is-you .dv-fig.l figcaption { display: block; left: 12px; right: auto; bottom: 12px; padding: 5px 12px; border-radius: 9px; background: var(--lc); color: #14180a; opacity: 1; font: 500 0.78rem/1.3 var(--f-head); }
+#duet-vn .dv-youcard { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 1px solid color-mix(in srgb, var(--lc, #c9f07a) 45%, var(--edge)); border-radius: 14px; background: color-mix(in srgb, var(--lc, #c9f07a) 8%, var(--box)); text-align: left; }
+.dv-youcard img { width: 44px; height: 58px; object-fit: cover; object-position: top; border-radius: 9px; }
+.dv-youcard small { display: block; color: var(--lc, #c9f07a); font: 500 0.56rem/1.6 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.dv-youcard b { font: 500 0.95rem/1.2 var(--f-head); }
+.dv-youcard em { color: var(--muted); font-size: 0.74rem; font-style: normal; }
+#duet-scene.is-you .dv-youcard { display: none; }
+
+/* what's new */
+#duet-news-btn { position: relative; }
+#duet-news-btn.has-news::after { content: ""; position: absolute; top: 6px; left: 24px; width: 9px; height: 9px; border-radius: 50%; background: var(--pink, #ff7cbf); box-shadow: 0 0 10px var(--pink, #ff7cbf); }
+.dv-news { margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--box); }
+.dv-news.is-new { border-color: color-mix(in srgb, var(--pink) 60%, var(--edge)); box-shadow: 0 0 22px -10px var(--pink); }
+.dv-news header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.dv-news header b { font: 500 0.95rem/1.3 var(--f-head); }
+.dv-news header em { padding: 2px 8px; border-radius: 99px; background: var(--pink); color: #14101a; font: 700 0.62rem/1.4 var(--f-body); }
+.dv-news header small { margin-left: auto; color: var(--faint); font: 500 0.62rem/1.4 var(--f-mono); }
+.dv-news ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 0.88rem; }
+.dv-older summary { padding: 8px 4px; color: var(--muted); cursor: pointer; }
+#duet-under { container: dvunder / inline-size; }
+#duet-vn .dv-uic { flex: none; }
+@container dvunder (max-width: 430px) { .dv-ulbl { display: none; } }

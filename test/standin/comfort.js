@@ -160,6 +160,82 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
             check(`${w} wide: every button stays inside the box`, !fit.spill && fit.names.includes('Send'), fit);
             await page.screenshot({ path: path.join(out, `box-${w}.png`) });
         }
+        // windows, with the docks and the Custom CSS from Del's own SillyTavern (0.7.2)
+        const docks = () => page.evaluate(() => {
+            const css = document.createElement('style');
+            css.textContent = `.stcc-dock{position:fixed;top:46px;bottom:0;z-index:3000;width:300px;display:flex;flex-direction:column;background:#14161d}.stcc-dock-left{left:0}.stcc-dock-right{right:0}
+              #ssp-info{position:fixed;left:0;top:52px;width:300px;height:600px;z-index:2990;background:#241;display:flex}#ssp-info.ssp-collapsed{display:none}
+              body.st-duet-vn.ssp-info-open #duet-vn{left:300px!important;width:calc(100vw - 300px)!important}
+              body.st-duet-vn #duet-stow-tab{right:330px!important;left:auto!important}
+              body.st-duet-vn.stcc-right-open #duet-drawer{right:300px!important}
+              #duet-side-panel.stcc-on > *:not(.duet-sp-resize):not(#stcc-tabs):not(#stcc-pane):not(#stcc-stage):not(.stcc-sa-head){display:none!important}#stcc-tabs{display:flex}`;
+            document.head.append(css);
+            for (const side of ['left', 'right']) {
+                const el = document.createElement('aside');
+                el.id = `stcc-dock-${side}`; el.className = `stcc-dock stcc-dock-${side}`; el.style.width = side === 'left' ? '300px' : '831px';
+                el.innerHTML = '<header style="display:flex;justify-content:space-between;padding:8px"><b>dock</b><button class="stcc-x" title="Close">×</button></header>';
+                document.body.append(el);
+                el.querySelector('.stcc-x').onclick = () => { el.hidden = true; document.body.classList.remove(`stcc-${side}-open`); };
+                document.body.classList.add(`stcc-${side}-open`);
+            }
+            const n = document.createElement('aside'); n.id = 'ssp-info'; n.innerHTML = '<button class="ssp-info-toggle" style="width:28px;height:28px">x</button>'; document.body.append(n); document.body.classList.add('ssp-info-open');
+            n.firstChild.onclick = () => { n.classList.toggle('ssp-collapsed'); document.body.classList.remove('ssp-info-open'); };
+        });
+        /* the middle of the button is really the button */
+        const reach = (sel) => page.evaluate((s) => { const b = document.querySelector(s); if (!b) return 'missing'; const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b === t || b.contains(t) ? 'ok' : `under ${t?.closest('[id]')?.id || t?.tagName || 'nothing'}`; }, sel);
+        const gone = (sel) => page.evaluate((s) => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none' || e.hidden; }, sel);
+        const X = { '#duet-drawer': '#duet-drawer [data-act="close-drawer"]', '#stcc-dock-right': '#stcc-dock-right .stcc-x', '#stcc-dock-left': '#stcc-dock-left .stcc-x', '#ssp-info': '#ssp-info .ssp-info-toggle' };
+        for (const [w, h] of [[2814, 885], [1600, 870]]) {
+            await open('idle=1&hearts=1', w, h); await docks(); await sleep(600);
+            await page.evaluate(() => document.querySelector('#duet-nav [data-nav="library"]').click()); await sleep(700);
+            await page.screenshot({ path: path.join(out, `windows-${w}.png`) });
+            const saw = {};
+            for (const win of Object.keys(X)) { saw[win] = await reach(X[win]); if (saw[win] !== 'ok') continue; await page.click(X[win]); await sleep(450); saw[win] = await gone(win) ? 'closed' : 'stayed'; }
+            check(`${w} wide, everything open at once: every ✕ can be reached and closes its window`, Object.values(saw).every((v) => v === 'closed'), saw);
+            check(`${w} wide: the stage takes the whole width back`, await page.evaluate(() => document.getElementById('duet-vn').getBoundingClientRect().left === 0));
+        }
+        await open('idle=1&hearts=1', 2814, 885); await docks(); await page.click('#duet-nav [data-nav="cast"]'); await sleep(600);
+        await page.click('#duet-ta');
+        const esc = [];
+        for (let i = 0; i < 4; i++) { await page.keyboard.press('Escape'); await sleep(350); esc.push((await Promise.all(Object.keys(X).map(gone))).filter(Boolean).length); }
+        check('Esc closes one window at a time, the top one first', esc.join() === '1,2,3,4', esc);
+        await page.evaluate(() => { const p = document.getElementById('duet-side-panel'); const t = document.createElement('div'); t.id = 'stcc-tabs'; t.innerHTML = '<button>Card creator</button>'; const st = document.createElement('div'); st.id = 'stcc-stage'; st.style.cssText = 'flex:none;height:120px'; p.append(st, t); p.classList.add('stcc-on', 'stcc-wide'); p.style.zIndex = 9400; window.DuetStage.toggleSidePanel?.(); if (!p.classList.contains('open')) document.querySelector('[data-duet-menu]')?.click(); });
+        await sleep(700);
+        if (await page.evaluate(() => document.getElementById('duet-side-panel').classList.contains('open'))) {
+            const r = await reach('.duet-sp-x'); await page.click('.duet-sp-x'); await sleep(400);
+            check('the Card creator window has a ✕ that closes it', r === 'ok' && await page.evaluate(() => !document.getElementById('duet-side-panel').classList.contains('open')), r);
+        } else check('the side panel opened for the test', false);
+        // reading back
+        await open('idle=1&hearts=1', 1600, 870);
+        await page.evaluate(async () => { const c = mock.state.chat; for (let i = 0; i < 300; i++) c.push({ name: i % 2 ? 'Bambi' : 'Del', is_user: !(i % 2), mes: `Line number ${i}. A little more text so it takes some room.`, extra: {} }); await mock.eventSource.emit(mock.eventTypes.CHAT_CHANGED); }); await sleep(700);
+        const at = () => page.evaluate(() => { const l = document.getElementById('duet-log'); return { top: Math.round(l.scrollTop), h: l.scrollHeight, end: l.scrollHeight - l.scrollTop - l.clientHeight, n: l.querySelectorAll('.dv-turn').length, down: !document.getElementById('duet-down').hidden }; });
+        const end = await at();
+        check('a long chat opens at the newest line', end.end < 4 && end.h > 3000 && !end.down, end);
+        await page.mouse.move(700, 300); await page.mouse.wheel(0, -900); await sleep(300);
+        const up = await at();
+        check('the wheel scrolls up, and ↓ Newest shows', end.top - up.top > 600 && up.down, { end, up });
+        const wasLine = await page.evaluate(() => { const l = document.getElementById('duet-log'); l.scrollTop = 50; return null; }); await sleep(300);
+        const more = await at();
+        check('older lines load as you near the top, without a jump', more.n > up.n && more.top > 600, { up, more, wasLine });
+        for (let i = 0; i < 8; i++) { await page.evaluate(() => { document.getElementById('duet-log').scrollTop = 0; }); await sleep(120); }
+        check('you can get back to the very first line', await page.evaluate(() => /longest day/.test(document.querySelector('#duet-log .dv-turn').textContent)), await at());
+        await page.click('#duet-down'); await sleep(900);
+        check('↓ Newest goes back down', (await at()).end < 160, await at());
+        // you
+        await open('idle=1&hearts=1', 2814, 885); await sleep(500);
+        const you = await page.evaluate(() => { const f = document.getElementById('duet-fig-l'); const r = f.getBoundingClientRect(); const c = document.getElementById('duet-composer').getBoundingClientRect(); const g = document.getElementById('duet-game').getBoundingClientRect(); const i = f.querySelector('img'); return { w: r.width, ok: r.left >= g.right && r.right <= c.left, src: i?.getAttribute('src'), nw: i?.naturalWidth, card: document.querySelector('.dv-youcard').offsetParent !== null, cap: f.querySelector('figcaption').textContent }; });
+        check('your own character stands between the info panel and the chat', you.w > 200 && you.ok && you.nw > 0 && /del\.png/.test(you.src) && !you.card, you);
+        check('and she still has her side', await over('#duet-composer') < 2 && !(await her()).behind);
+        await page.screenshot({ path: path.join(out, 'you-2814.png') });
+        await page.setViewportSize({ width: 1366, height: 768 }); await sleep(900);
+        check('in a smaller window you are a card in the info panel', await page.evaluate(() => document.querySelector('.dv-youcard').offsetParent !== null && document.getElementById('duet-fig-l').offsetParent === null));
+        await page.screenshot({ path: path.join(out, 'you-1366.png') });
+        // what's new
+        check("What's new has a dot until you open it", await page.evaluate(() => document.getElementById('duet-news-btn').classList.contains('has-news')));
+        await page.click('#duet-news-btn'); await sleep(400);
+        check("What's new: newest first, dated, matching this version", await page.evaluate(() => { const c = [...document.querySelectorAll('#duet-drawer .dv-news')]; return c[0].textContent.includes(window.DuetStage.version) && /Dec 27, 2026/.test(c[0].textContent) && c.length > 5 && !document.getElementById('duet-news-btn').classList.contains('has-news'); }));
+        await page.screenshot({ path: path.join(out, 'news.png') });
+        await page.keyboard.press('Escape');
         // a normal laptop window
         for (const [w, h] of [[1600, 870], [1366, 768], [1100, 700]]) {
             await open('idle=1&hearts=1', w, h);

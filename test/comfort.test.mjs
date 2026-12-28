@@ -4,6 +4,10 @@ import { freeSpans, planStand } from '../stand.js';
 import { relOf, relPrompt, statusFromBars, statusFromWords } from '../bond.js';
 import { foldersOf, folderPrefs, hex, makeFolder, takeOut, tidyIdeas, unfold } from '../castfolders.js';
 import { boxPrefs, rankVoices, short, sizeOf, speechParts } from '../chatbox.js';
+import { planYou } from '../stand.js';
+import { planRoom } from '../windows.js';
+import { NEWS } from '../whatsnew.js';
+import { readFileSync } from 'node:fs';
 import { feelingOf } from '../librarylook.js';
 
 const inside = (p, [l, r]) => p.mid - p.size / 2 >= l - 1 && p.mid + p.size / 2 <= r + 1;
@@ -87,4 +91,21 @@ test('the token meter counts card, chat and memory, and caps at the limit', () =
 test('chat box settings heal themselves', () => {
     const b = boxPrefs({ box: { bubbles: 'nope', bgA: 9, voice: { rate: 'x' } } });
     assert.deepEqual([b.bubbles, b.bgA, b.voice.rate, b.voice.auto, b.glow], ['glass', 1, 1, false, true]);
+});
+
+test('you get a side only when you, the chat and she all fit', () => {
+    assert.ok(planYou({ from: 300, to: 2814, chat: 980, height: 840 }) > 250);
+    assert.equal(planYou({ from: 360, to: 1366, chat: 600, height: 768 }), 0);
+});
+
+test('docks make room: the pill never sits over a ✕, and a dock waits when the drawer has no room', () => {
+    const wide = planRoom({ width: 2814, dockL: 300, notes: 300, dockR: 831, panel: 0, drawer: true });
+    assert.deepEqual([wide.left, wide.beside, wide.right, wide.wait], [600, true, 831, false]);
+    assert.ok(wide.pill >= 831 + 448);
+    const small = planRoom({ width: 1600, dockL: 300, notes: 300, dockR: 831, panel: 0, drawer: true });
+    assert.deepEqual([small.left, small.right, small.wait], [300, 0, true]);
+});
+
+test("What's new starts with the version in the manifest", () => {
+    assert.equal(NEWS[0].v, JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url))).version);
 });
