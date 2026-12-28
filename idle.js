@@ -6,13 +6,45 @@
 
 export const MOVES = { sway: 'Sway', breathe: 'Breathe', bouncy: 'Bouncy', float: 'Float', still: 'Still' };
 export const PACES = { slow: ['Slow', 45], normal: ['Normal', 24], quick: ['Quick', 13] };
-const MOVING = /\.(gif|webp|apng|avif)$/i;
+const MOVING = /\.(gif|webp|apng|avif|webm|mp4|m4v)$/i;
 /* after a heavy line she keeps to her calm clips */
 const HEAVY = new Set(['sad', 'angry', 'scared', 'worried', 'disgusted', 'hurt', 'tired', 'grief', 'fear', 'anger', 'sadness', 'remorse', 'disappointment', 'nervousness', 'annoyance', 'disapproval', 'disgust']);
 const FACE_WAIT = 3000;
 
 export const bare = (url) => String(url || '').split('?')[0];
 export const isMoving = (path) => MOVING.test(bare(path));
+
+/* A name like wave-idle.webp does not make it move. The first bytes of the file say whether it really does; asked once per file */
+const MOVE_KEY = 'duet-stage:moves';
+const known = new Map();
+try { Object.entries(JSON.parse(localStorage.getItem(MOVE_KEY) || '{}')).forEach(([k, v]) => known.set(k, !!v)); } catch { /* private window, or a test */ }
+
+export function movesIn(bytes) {
+    const text = String.fromCharCode(...bytes.slice(0, 200));
+    if (text.startsWith('GIF8')) return true;
+    if (text.startsWith('RIFF') && text.slice(8, 12) === 'WEBP') return text.slice(12, 16) === 'VP8X' && (bytes[20] & 2) === 2;
+    if (text.startsWith('\x89PNG')) return text.includes('acTL');
+    return null;      /* another kind: trust the name */
+}
+
+async function reallyMoves(path) {
+    const key = bare(path);
+    if (known.has(key)) return known.get(key);
+    try {
+        const res = await fetch(path, { headers: { Range: 'bytes=0-255' } });
+        if (!res.ok) return isMoving(path);
+        const answer = movesIn(new Uint8Array(await res.arrayBuffer())) ?? isMoving(path);
+        known.set(key, answer);
+        try { localStorage.setItem(MOVE_KEY, JSON.stringify(Object.fromEntries([...known].slice(-1500)))); } catch { /* full */ }
+        return answer;
+    } catch { return isMoving(path); }
+}
+/* only the ones that really move */
+export async function movingOnly(paths) {
+    const list = paths.filter(isMoving);
+    const yes = await Promise.all(list.map(reallyMoves));
+    return list.filter((_, i) => yes[i]);
+}
 
 export function loopPrefs(b) {
     const l = b.loop && typeof b.loop === 'object' ? b.loop : {};
@@ -27,10 +59,10 @@ export function loopPrefs(b) {
 }
 
 /* Her loop: every moving clip she has, calm ones and ones that fit her last feeling twice as often. Heavy feeling: calm ones only, when she has any */
-export function mixFor(clips, { feeling = '', moodOf = () => '', out = [] } = {}) {
+export function mixFor(clips, { feeling = '', moodOf = () => '', out = [], quiet = false } = {}) {
     const left = clips.filter((c) => isMoving(c) && !out.includes(bare(c)));
     const calm = left.filter((c) => { const m = moodOf(c); return !m || m === 'neutral'; });
-    if (HEAVY.has(feeling) && calm.length) return calm;
+    if ((quiet || HEAVY.has(feeling)) && calm.length) return calm;
     const near = feeling && feeling !== 'neutral' ? left.filter((c) => moodOf(c) === feeling) : [];
     return [...left, ...calm, ...near];
 }
@@ -61,6 +93,7 @@ export function makeIdle({ now = () => Date.now(), rnd = Math.random } = {}) {
     let next = 0;
     let past = [];
     let stays = 0;
+    let stillFor = false;
     /* pictures that would not load; tried again after ten minutes */
     const bad = new Map();
     const isBad = (path) => now() - (bad.get(bare(path)) ?? -Infinity) < 600000;
@@ -75,6 +108,7 @@ export function makeIdle({ now = () => Date.now(), rnd = Math.random } = {}) {
             const fresh = count !== lines;
             lines = count;
             stays = stay;
+            if (fresh || look !== face) stillFor = false;
             if (look !== face || first || (fresh && sure)) { face = look; waitTill = 0; feelTill = now() + stay * 1000; act = null; }
             else if (fresh) waitTill = now() + FACE_WAIT;
         },
@@ -82,7 +116,9 @@ export function makeIdle({ now = () => Date.now(), rnd = Math.random } = {}) {
             if (waitTill && now() >= waitTill) { waitTill = 0; feelTill = now() + stays * 1000; }
             if (act && now() >= act.till) act = null;
         },
-        hold() { if (now() < feelTill) feelTill = now() + stays * 1000; },
+        hold() { if (now() < feelTill && !stillFor) feelTill = now() + stays * 1000; },
+        brief(ms) { if (now() < feelTill && feelTill - now() > ms && !stillFor) { feelTill = now() + ms; stillFor = true; } },
+        rest() { feelTill = 0; waitTill = 0; act = null; },
         touch(path, ms) { act = { path, till: now() + ms }; },
         phase: () => (act && now() < act.till ? 'act' : now() < feelTill ? 'feel' : 'rest'),
         actPath: () => act?.path || '',
@@ -92,7 +128,7 @@ export function makeIdle({ now = () => Date.now(), rnd = Math.random } = {}) {
         clip(mix, wait) {
             const good = mix.filter((c) => !isBad(c));
             const held = good.find((c) => bare(c) === bare(cur));
-            if (held && now() < next) return held;
+            if (held && (now() < next || wait >= 1e9)) return held;      /* Calm: the clip that is on stays on */
             cur = nextClip(good, past, rnd);
             if (cur) { past = [...past, cur].slice(-3); next = now() + wait; }
             return cur;

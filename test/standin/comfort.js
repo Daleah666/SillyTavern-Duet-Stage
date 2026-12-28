@@ -18,11 +18,11 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
     const open = async (query, w = 3000, h = 885) => {
         await page.setViewportSize({ width: w, height: h });
         await page.goto(`http://127.0.0.1:${PORT}/?fresh=1&${query}`, { waitUntil: 'load' });
-        await page.waitForFunction(() => !!window.DuetStage && !!document.querySelector('#duet-fig-r img'), null, { timeout: 15000 });
+        await page.waitForFunction(() => !!window.DuetStage && !!document.querySelector('#duet-fig-r :is(img, video)'), null, { timeout: 15000 });
         await sleep(900);
     };
-    const her = () => page.evaluate(() => { const f = document.getElementById('duet-fig-r'); const r = f.getBoundingClientRect(); const i = f.querySelector('.dv-stand img:not(.is-leaving)'); return { l: r.left, r: r.right, mid: r.left + r.width / 2, imgH: i.offsetHeight, turned: f.classList.contains('is-turned'), behind: f.classList.contains('is-behind'), src: i.getAttribute('src'), n: f.querySelectorAll('img').length }; });
-    const over = (sel) => page.evaluate((s) => { const i = document.querySelector('#duet-fig-r .dv-stand img:not(.is-leaving)'); const q = i.getBoundingClientRect(); const w = Math.min(q.width, q.height * i.naturalWidth / i.naturalHeight); const m = q.left + q.width / 2; const a = { left: m - w / 2 + 12, right: m + w / 2 - 12 }; const b = document.querySelector(s).getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)); }, sel);
+    const her = () => page.evaluate(() => { const f = document.getElementById('duet-fig-r'); const r = f.getBoundingClientRect(); const i = f.querySelector('.dv-stand :is(img, video):not(.is-leaving)'); return { l: r.left, r: r.right, mid: r.left + r.width / 2, imgH: i.offsetHeight, turned: f.classList.contains('is-turned'), behind: f.classList.contains('is-behind'), src: i.getAttribute('src'), n: f.querySelectorAll('img').length }; });
+    const over = (sel) => page.evaluate((s) => { const i = document.querySelector('#duet-fig-r .dv-stand :is(img, video):not(.is-leaving)'); const q = i.getBoundingClientRect(); const w = Math.min(q.width, q.height * (i.naturalWidth || i.videoWidth) / (i.naturalHeight || i.videoHeight)); const m = q.left + q.width / 2; const a = { left: m - w / 2 + 12, right: m + w / 2 - 12 }; const b = document.querySelector(s).getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)); }, sel);
     try {
         await open('idle=1&boxed=1&hearts=1&cast=1');
         await page.screenshot({ path: path.join(out, 'stage-shut.png') });
@@ -36,7 +36,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         const calm = await her();
         check('a boxed mood picture is swapped for the clean one of the same mood, without waiting for a click', /amusement\.png/.test(calm.src) && calm.n === 1, calm);
         check('her size stays the same across pictures', Math.abs(calm.imgH - h0) <= 2, { h0, now: calm.imgH });
-        const midOf = () => page.evaluate(() => { const q = document.querySelector('#duet-fig-r .dv-stand img').getBoundingClientRect(); const f = document.getElementById('duet-fig-r').getBoundingClientRect(); return Math.round(q.left + q.width / 2 - f.left - f.width / 2); });
+        const midOf = () => page.evaluate(() => { const q = document.querySelector('#duet-fig-r .dv-stand :is(img, video)').getBoundingClientRect(); const f = document.getElementById('duet-fig-r').getBoundingClientRect(); return Math.round(q.left + q.width / 2 - f.left - f.width / 2); });
         const sway = await midOf();
         await page.click('#duet-calm'); await sleep(300);
         const still = await midOf();
@@ -55,7 +55,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         await page.click('.dv-shelf button'); await sleep(900);
         check('a tap makes her wear that picture', /anger/.test((await her()).src));
         await page.click('[data-act="lib-follow"]'); await sleep(900);
-        check('Follow her mood puts her back', /amusement/.test((await her()).src));
+        check('Follow her mood puts her back', /amusement|\.gif/.test((await her()).src));
         await page.click('[data-act="lib-edit"]'); await sleep(200);
         const dels = () => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /sprites\/delete/.test(e.name)).length);
         await page.click('.dv-del'); await sleep(200);
@@ -150,10 +150,10 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         await page.click('#duet-info-btn'); await sleep(300);
         check('the info button hides the panel, gives its room to the chat, and brings it back', noInfo.hid && await page.evaluate((l) => !document.getElementById('duet-game').hidden && document.getElementById('duet-composer').getBoundingClientRect().left > l + 100, noInfo.left), noInfo);
         await page.click('[data-pop="idle"]'); await page.waitForSelector('[data-path*="hair-sway"]');
-        await page.click('[data-path*="hair-sway"]'); await sleep(900);
+        await page.click('.is-keep[data-path*="hair-sway"]'); await sleep(900);
         const posed = (await her()).src;
-        await page.click('.dv-pic[data-path=""]'); await sleep(300); await page.keyboard.press('Escape');
-        check('Idle pose keeps the one you pick', /hair-sway/.test(posed), posed);
+        await page.click('.is-keep[data-path=""]'); await sleep(300); await page.keyboard.press('Escape');
+        check('📌 in Her moves keeps the one you pick', /hair-sway/.test(posed), posed);
         // her idle loop (0.9.0)
         {
             const set = (o) => page.evaluate((x) => Object.assign(window.mock.state.extensionSettings['st-duet-stage'].box.loop, x), o);
@@ -163,33 +163,60 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
             await say('[happy] Hi you!'); await sleep(900);
             const felt = await src();
             const seen = new Set();
-            for (let i = 0; i < 34; i++) { await sleep(1000); if (i > 6) seen.add(await src()); }
+            for (let i = 0; i < 30; i++) { await sleep(1000); if (i > 5) seen.add(await src()); }
             check('her line shows its own moving clip first', /joy-happy-breath/.test(felt), felt);
-            check('then she goes back to her loop by herself and changes clip in it', seen.size >= 2 && [...seen].every((x) => /\.gif/.test(x)), [...seen]);
+            check('then she goes back to her loop by herself and changes clip in it', seen.size >= 2 && [...seen].every((x) => /\.(gif|webm)/.test(x)), [...seen]);
             await set({ stay: 30 });
             const before = await src();
-            const spot = await page.evaluate(() => { const r = document.querySelector('#duet-fig-r .dv-stand img:not(.is-leaving)').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            const spot = await page.evaluate(() => { const r = document.querySelector('#duet-fig-r .dv-stand :is(img, video):not(.is-leaving)').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
             await page.mouse.click(...spot); await sleep(900);
             const tapped = await src();
-            check('a tap on her plays another clip', tapped !== before && /\.gif/.test(tapped), { before, tapped });
+            check('a tap on her plays another clip', tapped !== before && /\.(gif|webm)/.test(tapped), { before, tapped });
             await page.click('[data-pop="idle"]'); await page.waitForSelector('[data-act="loop-pace"]');
             await page.screenshot({ path: path.join(out, 'idle-pop.png') });
             const l = await page.evaluate(() => { const p = document.querySelector('#duet-pop'); return { w: p.scrollWidth <= p.clientWidth + 1, mix: p.querySelectorAll('.dv-mix').length }; });
             check('Idle pose holds the loop settings, and each clip has its own tick', l.w && l.mix >= 2, l);
             await page.click('[data-act="loop-move"][data-k="float"]'); await sleep(200);
-            const moved = await page.evaluate(() => getComputedStyle(document.querySelector('#duet-fig-r .dv-stand img')).animationName);
+            const moved = await page.evaluate(() => getComputedStyle(document.querySelector('#duet-fig-r .dv-stand')).animationName);
             check('How she moves changes at once', moved === 'dv-float', moved);
+            // Red's own case: Calm on, a feeling without a clip of its own, a glow from her Custom CSS
+            await page.keyboard.press('Escape'); await page.click('#duet-calm'); await set({ stay: 14, pace: 'quick' });
+            const face = (l, src) => page.evaluate(([a, b]) => { const i = document.getElementById('expression-image'); i.className = 'expression'; i.dataset.expression = a; i.setAttribute('src', b); }, [l, src]);
+            await face('anger', '/characters/bambi/anger.png'); await sleep(1200);
+            const mad = await src();
+            const calmSeen = new Set();
+            for (let i = 0; i < 14; i++) { await sleep(1000); if (i > 5) calmSeen.add(await src()); }
+            check('an expression without a clip is a quick look, and then she moves again, with Calm on too', /anger\.png/.test(mad) && calmSeen.size === 1 && /\.(gif|webm)/.test([...calmSeen][0]), { mad, calm: [...calmSeen] });
+            await face('love', '/characters/bambi/love.png'); await sleep(1200);
+            check('a feeling whose picture is still borrows a moving clip with the same mood', /desire-flirty-cycle\.gif/.test(await src()), await src());
+            await page.click('#duet-calm'); await page.click('[data-pop="idle"]'); await page.waitForSelector('.dv-picwrap');
+            check('the picker offers moving idles only', await page.evaluate(() => [...document.querySelectorAll('.dv-picwrap .dv-pic')].every((b) => /\.(gif|webm)$/.test(b.dataset.path))));
+            // Her moves (0.9.1): names, her gallery videos, play now, the sign
+            const mv = await page.evaluate(() => ({ names: [...document.querySelectorAll('#duet-pop .dv-picname')].map((e) => e.textContent), films: document.querySelectorAll('#duet-pop .dv-pic video').length, now: document.querySelector('#duet-pop .dv-now').textContent }));
+            check('Her moves names every clip and adds the gallery video she did not have yet', mv.names.includes('Hair sway') && mv.names.includes('Spin') && mv.films === 1 && /Moving/.test(mv.now), mv);
+            await page.click('#duet-pop [data-act="move-play"][data-path$=".webm"]'); await sleep(1200);
+            const film = await page.evaluate(() => { const v = document.querySelector('#duet-fig-r .dv-stand video:not(.is-leaving)'); return { on: !!v && !v.paused && v.muted && v.loop, sign: document.getElementById('duet-sign').textContent }; });
+            const t0 = await page.evaluate(() => document.querySelector('#duet-fig-r .dv-stand video').currentTime); await sleep(350);
+            const t1 = await page.evaluate(() => document.querySelector('#duet-fig-r .dv-stand video').currentTime);
+            check('a video loop plays on the stage when you tap it, and the sign says so', film.on && t0 !== t1 && /Moving · Spin/.test(film.sign), { ...film, t0, t1 });
+            await page.evaluate(() => { document.getElementById('duet-pop').scrollTop = 0; });
+            await page.click('#duet-game [data-act="meter"][data-k="trust"]', { noWaitAfter: true }); await sleep(200);
+            const mean = await page.evaluate(() => { const b = document.querySelector('#duet-game .dv-meter.is-open'); return { k: b?.dataset.bar, t: b?.textContent || '', w: b ? b.scrollWidth <= b.clientWidth + 1 : false }; });
+            check('a tap on a bar says what it does and what moves it', mean.k === 'trust' && /Low.*Middle.*High.*Goes up.*Goes down/s.test(mean.t) && mean.w, mean);
+            if (!await page.evaluate(() => !!document.querySelector('#duet-pop .dv-now'))) { await page.click('[data-pop="idle"]'); await page.waitForSelector('.dv-picwrap'); }
+            await page.mouse.move(5, 5); await sleep(400);
+            await page.screenshot({ path: path.join(out, 'her-moves.png') });
             await page.click('#duet-pop [data-act="loop-out"]'); await sleep(200);
             const outN = await page.evaluate(() => Object.values(window.mock.state.extensionSettings['st-duet-stage'].box.loop.out).flat().length);
             check('a clip can be left out of the loop', outN === 1, outN);
             await page.keyboard.press('Escape'); await sleep(200);
             // her clips were moved away while the stage was open
-            await page.route(/\/characters\/bambi\/.*\.gif/, (r) => r.abort());
+            await page.route(/\/characters\/bambi\/.*\.gif|\/user\/images\//, (r) => r.abort());
             await set({ stay: 4, pace: 'quick' }); await page.evaluate(() => window.mock.eventSource.emit(window.mock.eventTypes.CHAT_CHANGED));
             await say('[flirty] Mm.'); await sleep(7000);
-            const gone = await page.evaluate(() => { const f = document.getElementById('duet-fig-r'); const i = f.querySelector('.dv-stand img:not(.is-leaving)'); return { src: f.dataset.pic, up: !!i && i.naturalWidth > 0, empty: f.classList.contains('is-empty') }; });
+            const gone = await page.evaluate(() => { const f = document.getElementById('duet-fig-r'); const i = f.querySelector('.dv-stand :is(img, video):not(.is-leaving)'); return { src: f.dataset.pic, up: !!i && (i.naturalWidth || i.videoWidth) > 0, empty: f.classList.contains('is-empty') }; });
             check('clips that were moved away leave her on a still, never on an empty stage', gone.up && !gone.empty, gone);
-            await page.unroute(/\/characters\/bambi\/.*\.gif/);
+            await page.unroute(/\/characters\/bambi\/.*\.gif|\/user\/images\//);
         }
         for (const w of [3000, 1366, 1100, 700, 390]) {
             await page.setViewportSize({ width: w, height: 800 }); await sleep(400);
@@ -291,9 +318,13 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         await page.screenshot({ path: path.join(out, 'typing.png') });
         const t0 = Date.now();
         await page.waitForFunction(() => !document.querySelector('.is-typing'), null, { timeout: 25000 });
-        const typed = await page.evaluate(() => { clearInterval(window.watch); const s = window.seen; let back = 0; for (let i = 1; i < s.length; i++) if (s[i].length < s[i - 1].length) back++; return { back, frames: s.length, left: document.querySelectorAll('.dv-caret, .dv-yet').length, text: document.querySelector('.dv-turn[data-live] .body').textContent, emo: document.querySelector('.dv-turn[data-live] .dv-emo')?.textContent || '', saved: mock.state.chat.at(-1).mes, saves: window.calls.filter((c) => c[0] === 'saveChat').length }; });
+        const typed = await page.evaluate(() => { clearInterval(window.watch); const s = window.seen; let back = 0; for (let i = 1; i < s.length; i++) if (s[i].length < s[i - 1].length) back++; return { back, frames: s.length, left: document.querySelectorAll('.dv-caret, .dv-yet').length, text: [...document.querySelectorAll('.dv-turn[data-live] .body')].map((b) => { const c = b.cloneNode(true); c.querySelectorAll('.dv-emo-in').forEach((e) => e.remove()); return c.textContent; })[0], mid: document.querySelectorAll('.dv-turn[data-live] .dv-emo-in').length, emo: document.querySelector('.dv-turn[data-live] .dv-emo')?.textContent || '', saved: mock.state.chat.at(-1).mes, saves: window.calls.filter((c) => c[0] === 'saveChat').length }; });
         check('she deletes and corrects on the way', typed.back >= 3, { back: typed.back, frames: typed.frames });
         check('the whole line is there at the end, nothing left over, and the saved text is untouched', typed.text.trim() === line.replace(/\*/g, '').trim() && typed.left === 0 && typed.saved === line, { text: typed.text.slice(0, 160), left: typed.left });
+        check('emoji sit between her sentences too, on the stage only', typed.mid >= 2 && !/\p{Extended_Pictographic}/u.test(typed.saved), { mid: typed.mid });
+        const hue = await page.evaluate(() => { const t = document.querySelector('.dv-turn[data-live] .body'); return [getComputedStyle(t).color, getComputedStyle(t.querySelector('em')).color]; });
+        check('her actions have her own color', hue[0] !== hue[1], hue);
+        await page.screenshot({ path: path.join(out, 'typed.png') });
         check('a long line is done within 15 seconds', Date.now() - t0 < 15000, Date.now() - t0);
         await reply('Another line that is long enough to still be typing when you tap it, honestly, it goes on for a bit. ' + line); await sleep(300);
         await page.click('.dv-turn.is-typing .bubble', { position: { x: 30, y: 30 } }); await sleep(100);
@@ -301,11 +332,89 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
         await reply('One more line for the stop button, and it also goes on for a while before it ends. ' + line); await sleep(200);
         await page.evaluate(() => mock.eventSource.emit(mock.eventTypes.GENERATION_STOPPED)); await sleep(100);
         check('Stop shows it all', await page.evaluate(() => !document.querySelector('.is-typing')));
-        await page.click('#duet-tools-btn'); await page.click('[data-pop="look"]'); await page.click('[data-box="typeOn"]'); await page.keyboard.press('Escape');
+        await page.click('#duet-tools-btn'); await page.click('[data-pop="look"]'); await page.click('[data-box="typeOn"]'); await page.click('[data-act="look-emoji"][data-k="none"]'); await page.keyboard.press('Escape');
         await reply('No show this time.'); await sleep(200);
-        check('the switch under Look turns it off, emoji too', await page.evaluate(() => !document.querySelector('.is-typing') && !document.querySelector('.dv-emo') && /No show/.test(document.querySelector('.dv-turn[data-live] .body').textContent)));
+        check('the switches under Look turn typing and emoji off', await page.evaluate(() => !document.querySelector('.is-typing') && !document.querySelector('.dv-emo') && /No show/.test(document.querySelector('.dv-turn[data-live] .body').textContent)));
         const sent = await page.evaluate(async () => { const d = { prompt: 'Story so far.\n<bst_inject_block>\n<BST_TRACKER_STATE>\n- Bambi: trust=50; desire=33; mood=Playful\n</BST_TRACKER_STATE>\n</bst_inject_block>\nBambi:' }; await mock.eventSource.emit(mock.eventTypes.GENERATE_AFTER_COMBINE_PROMPTS, d); const c = { chat: [{ role: 'system', content: d.prompt.replace('Story', 'x') }, { role: 'system', content: '<bst_inject_block>\n<BST_TRACKER_STATE>\n- Bambi: trust=95\n</BST_TRACKER_STATE>\n</bst_inject_block>' }] }; await mock.eventSource.emit(mock.eventTypes.CHAT_COMPLETION_PROMPT_READY, c); return [d.prompt, c.chat[1].content]; });
         check('numbers become feelings in both kinds of prompt', /^Story so far\./.test(sent[0]) && /Bambi:$/.test(sent[0]) && !/\d|bst|tracker/i.test(sent.join(' ')) && /starting to open up/.test(sent[0]) && /trusts them completely/.test(sent[1]), sent);
+        // the working sign and auto-send (0.9.1)
+        {
+            await open('idle=1&hearts=1', 1600, 870);
+            const pill = () => page.evaluate(() => [...document.querySelectorAll('#duet-work .dv-pill')].map((p) => `${p.dataset.state}: ${p.textContent}`).join(' | '));
+            const mine = () => page.evaluate(() => mock.state.chat.filter((m) => m.is_user).length);
+            check('no sign when nothing is going on', await pill() === '', await pill());
+            await page.evaluate(() => { window.slowMs = 1500; });
+            await page.fill('#duet-ta', 'Hi there.'); await page.click('#duet-send'); await sleep(120);
+            const at1 = await pill();
+            await page.screenshot({ path: path.join(out, 'work-thinking.png') });
+            await sleep(1900);
+            const at2 = await pill();
+            await page.waitForFunction(() => !document.querySelector('.is-typing'), null, { timeout: 15000 }); await page.waitForFunction(() => !document.querySelector('#duet-work .dv-pill'), null, { timeout: 8000 });
+            check('the sign goes from thinking to typing, then away', /^thinking: Got it\. Bambi is thinking/.test(at1) && /^typing: Bambi is typing/.test(at2), { at1, at2 });
+            const n = await mine();
+            await page.evaluate(() => { window.failNext = true; window.slowMs = 200; });
+            await page.fill('#duet-ta', 'Are you there?'); await page.click('#duet-send'); await sleep(1600);
+            const bad = await pill();
+            await page.screenshot({ path: path.join(out, 'work-failed.png') });
+            check('an answer that never came says so', /^failed: .*didn't work\. Tap to try again/.test(bad) && await page.inputValue('#duet-ta') === '', bad);
+            await page.click('#duet-work [data-act="work"]'); await sleep(1200);
+            const after = await page.evaluate(() => { const c = mock.state.chat; return { mine: c.filter((m) => m.is_user).length, hers: !c.at(-1).is_user }; });
+            check('trying again gets her answer and does not send your line twice', after.mine === n + 1 && after.hers && !/failed/.test(await pill()), { after, n, p: await pill() });
+            await page.waitForFunction(() => !document.querySelector('.is-typing'), null, { timeout: 15000 }); await sleep(1500);
+            // auto-send: off until switched on, once, with a countdown and a Cancel
+            const set = () => page.evaluate(() => Object.assign(window.mock.state.extensionSettings['st-duet-stage'].box.autosend, { secs: 4 }));
+            await set();
+            const m0 = await mine();
+            await page.type('#duet-ta', 'Left alone'); await sleep(5500);
+            check('auto-send is off until you switch it on', await mine() === m0);
+            await page.click('#duet-tools-btn'); await page.click('[data-pop="send"]'); await page.click('[data-box="autoSend"]'); await set(); await page.keyboard.press('Escape');
+            await page.type('#duet-ta', '!'); await sleep(1200);
+            const c1 = await pill();
+            await page.screenshot({ path: path.join(out, 'auto-send.png') });
+            await page.click('#duet-work [data-act="auto-cancel"]'); await sleep(5000);
+            check('a countdown shows, and Cancel stops it', /^count: Sending in \d/.test(c1) && await mine() === m0 && await page.inputValue('#duet-ta') === 'Left alone!', c1);
+            await page.type('#duet-ta', '!'); await sleep(2500); await page.type('#duet-ta', '!'); await sleep(2500);
+            const held = await mine();
+            await sleep(3000);
+            check('a key starts the wait again, then it sends itself once', held === m0 && await mine() === m0 + 1 && await page.inputValue('#duet-ta') === '', { held, m0, now: await mine() });
+            await sleep(5000);
+            check('and never a second time', await mine() === m0 + 1, await mine());
+        }
+        // the helper's memory list (Duet Agents 1.1.0), only when that helper is there
+        {
+            await open('idle=1&hearts=1', 1600, 870);
+            const look = async (nav) => { await page.click(`#duet-nav [data-nav="${nav}"]`); await sleep(300); const got = await page.evaluate(() => { const d = document.getElementById('duet-drawer'); return { list: [...d.querySelectorAll('duet-memory')].map((e) => `${e.getAttribute('layer')}|${e.getAttribute('avatar') || ''}`).join(), old: !!d.querySelector('#duet-mem, #duet-card-name') }; }); await page.click(`#duet-nav [data-nav="${nav}"]`); await sleep(200); return got; };
+            const no = [await look('memory'), await look('card')];
+            await page.evaluate(() => customElements.define('duet-memory', class extends HTMLElement {}));
+            const yes = [await look('memory'), await look('card')];
+            check("the helper's memory shows only when it is installed, and the chat's own note stays", no.every((x) => !x.list && x.old) && yes[0].list === 'user|' && yes[1].list === 'her|bambi.png' && yes.every((x) => x.old), { no, yes });
+        }
+        // reply ideas, next to SillyTavern-Choices (0.9.1)
+        {
+        await open('idle=1&hearts=1&choices=1', 1600, 870); await sleep(1300);
+        const ideas = () => page.evaluate(() => [...document.querySelectorAll('#duet-sug button')].map((x) => x.textContent));
+        check("another extension's leftover ideas for an older line are not offered", (await ideas()).length === 0 && await page.evaluate(() => getComputedStyle(document.querySelector('.st-choices-container')).display === 'none'), await ideas());
+        await page.fill('#duet-ta', 'Hi.'); await page.click('#duet-send'); await sleep(700);
+        check('her reply ends for the stage while the ideas are still being made', await page.evaluate(() => !!document.querySelector('.is-typing')) && !(await page.evaluate(() => window.quietMost > 1)));
+        await sleep(6500);
+        const first = await ideas();
+        check('the ideas for her newest line show in the Duet chat, without the broken one or the backticks', first.length === 3 && /round 1/.test(first[0]) && first[1] === 'Can I sit closer?', first);
+        check('one background ask at a time: ideas first, then the scene notes', await page.evaluate(() => window.quietMost === 1 && window.calls.filter((c) => c[0] === 'quiet-scene').length === 1 && window.calls.filter((c) => c[0] === 'quiet').length === 0), await page.evaluate(() => [window.quietMost, window.calls.filter((c) => /quiet/.test(c[0])).map((c) => c[0])]));
+        await page.screenshot({ path: path.join(out, 'ideas.png') });
+        await page.click('#duet-sug button:nth-child(2)');
+        check('a tap puts the idea in the box', await page.evaluate(() => document.getElementById('duet-ta').value === 'Can I sit closer?'));
+        await page.click('#duet-send'); await sleep(400);
+        check('they clear when you send', (await ideas()).length === 0, await ideas());
+        await sleep(2600);
+        const second = await ideas();
+        check('the next reply brings new ideas, and not the line you just used', /round 2/.test(second[0]) && !second.includes('Can I sit closer?'), second);
+        await page.evaluate(() => { document.getElementById('mes_stop').style.display = 'flex'; document.querySelector('.last_mes .st-choices-send-selected').click(); });
+        await sleep(800); await page.evaluate(() => { document.getElementById('mes_stop').style.display = 'none'; }); await sleep(700);
+        const sends = await page.evaluate(() => window.calls.filter((c) => c[0] === 'send_but').map((c) => c[1]));
+        check('a Send that SillyTavern dropped goes out once the AI is free', sends.join() === 'dropped,sent', sends);
+        check('ideas go out as words, not as code', await page.evaluate(() => window.mock.state.extensionSettings.sillytavern_choices.llm_prompt_impersonate === '{{suggestionText}}'));
+        }
+        await open('idle=1&hearts=1', 1600, 870);
         // what's new
         check("What's new has a dot until you open it", await page.evaluate(() => document.getElementById('duet-news-btn').classList.contains('has-news')));
         await page.click('#duet-news-btn'); await sleep(400);

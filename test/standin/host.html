@@ -123,7 +123,8 @@
       await eventSource.emit(eventTypes.GENERATION_STARTED, type);
       const box = document.getElementById('send_textarea');
       if (type === 'normal' && box.value.trim()) { chat.push({ name: 'Del', is_user: true, mes: box.value, extra: { token_count: 9 } }); box.value = ''; await eventSource.emit(eventTypes.MESSAGE_SENT, chat.length - 1); }
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, window.slowMs || 120));
+      if (window.failNext) { window.failNext = false; await eventSource.emit(eventTypes.GENERATION_ENDED, chat.length); throw new Error('no answer'); }
       if (type === 'continue') { const m = chat[chat.length - 1]; m.mes += ' And then some.'; m.swipes[m.swipe_id] = m.mes; }
       else { const text = '[happy] Mmm, that is exactly what I hoped you would say.'; chat.push({ name: state.name2, is_user: false, mes: text, swipes: [text], swipe_id: 0, extra: { token_count: 17 } }); }
       await eventSource.emit(eventTypes.MESSAGE_RECEIVED, chat.length - 1);
@@ -162,6 +163,33 @@
   };
   window.SillyTavern = { getContext: () => state };
   window.mock = { state, eventSource, eventTypes };
+  /* ?choices=1: SillyTavern-Choices as it runs on Red's machine. It asks for ideas while her reply is still ending, saves them per
+     message, leaves old and broken sets behind, and clears its ideas before pressing Send. SillyTavern drops a Send while an ask runs. */
+  if (q.get('choices')) {
+    state.extensionSettings.sillytavern_choices = { enabled: true, llm_prompt_impersonate: '`{{suggestionText}}`' };
+    const stop = document.createElement('div'); stop.id = 'mes_stop'; stop.style.display = 'none'; document.body.append(stop);
+    const box = document.getElementById('chat');
+    window.quietNow = 0; window.quietMost = 0;
+    const draw = () => { box.innerHTML = chat.map((m, i) => `<div class="mes${i === chat.length - 1 ? ' last_mes' : ''}" mesid="${i}" is_user="${!!m.is_user}">${(state.chatMetadata.st_choices?.[i] || []).length ? `<div class="st-choices-container">${state.chatMetadata.st_choices[i].map((t) => `<button class="st-choices-btn menu_button" data-choice-text="${t}">${t}</button>`).join('')}<button class="st-choices-send-selected">Send selected</button></div>` : ''}</div>`).join(''); };
+    const ask = state.generateQuietPrompt;
+    state.generateQuietPrompt = async (arg) => { window.quietNow++; window.quietMost = Math.max(window.quietMost, window.quietNow); stop.style.display = 'flex'; try { return await ask(arg); } finally { window.quietNow--; if (!window.quietNow) stop.style.display = 'none'; } };
+    state.chatMetadata.st_choices = { 0: ['Old idea from before', 'Give lala lala la lala la lala la lala'] };
+    let round = 0;
+    const make = async () => {
+      window.quietNow++; window.quietMost = Math.max(window.quietMost, window.quietNow); stop.style.display = 'flex';
+      await eventSource.emit(eventTypes.GENERATION_STARTED, 'quiet');
+      await new Promise((r) => setTimeout(r, 1500));
+      window.quietNow--; if (!window.quietNow) stop.style.display = 'none';
+      await eventSource.emit(eventTypes.GENERATION_ENDED, chat.length);
+      round++;
+      state.chatMetadata.st_choices[chat.length - 1] = [`Idea one of round ${round}?`, '`Can I sit closer?`', 'Who\'s lala lala lala lala lala lala', 'Tell me a secret.'];
+      draw();
+    };
+    eventSource.on(eventTypes.MESSAGE_RECEIVED, () => { make(); });
+    document.getElementById('send_but').addEventListener('click', () => { window.calls.push(['send_but', getComputedStyle(stop).display === 'none' ? 'sent' : 'dropped']); });
+    box.addEventListener('click', (ev) => { if (ev.target.closest('.st-choices-send-selected')) { document.getElementById('send_textarea').value = 'Tell me a secret.'; document.getElementById('send_but').click(); } });
+    draw();
+  }
   setTimeout(() => eventSource.emit(eventTypes.SETTINGS_LOADED), 50);
 })();
 </script>

@@ -14,12 +14,16 @@ import { ensureFeatures, FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
 import { bootStand, fidget, hop, isBoxed, place, showPicture, tidyPick } from './stand.js';
-import { bare, dwell, isMoving, makeIdle, mixFor } from './idle.js';
+import { meterHTML, metersNote } from './meters.js';
+import { galleryVideos, isVideo, moveName, newVideos, signOf } from './moves.js';
+import { choiceIdeas, choicesOn, cleanIdeas, tidyChoices, yourLines } from './ideas.js';
+import { bare, dwell, isMoving, makeIdle, mixFor, movingOnly } from './idle.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
 import { shelfHTML } from './librarylook.js';
 import { bootBackstage } from './backstage.js';
-import { emojiFor, makeTypist, styleFor } from './livetype.js';
+import { emojiFor, makeTypist, sprinkle, styleFor, tint } from './livetype.js';
+import { cameBack, makeAutoSend, workingOf } from './working.js';
 import { bootWindows } from './windows.js';
 import { NEWS, newsHTML } from './whatsnew.js';
 import { TOOL_ICONS, boxPrefs, hush, popHTML, sayLine, short, sizeOf } from './chatbox.js';
@@ -48,7 +52,7 @@ const MOOD_ALIAS = {
 };
 /* SillyTavern's own feeling names, so a clip called desire-come-here-idle.gif counts as a desire clip and not as a calm one */
 const FEELINGS = new Set(['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'desire', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise']);
-const FEELING_MOOD = { amusement: 'smug', desire: 'flirty', embarrassment: 'flustered', excitement: 'happy', sadness: 'sad', curiosity: 'curious', nervousness: 'shy', fear: 'scared' };
+const FEELING_MOOD = { amusement: 'smug', desire: 'flirty', embarrassment: 'flustered', excitement: 'happy', sadness: 'sad', curiosity: 'curious', nervousness: 'shy', fear: 'scared', admiration: 'flirty', caring: 'flirty', approval: 'happy', gratitude: 'happy', optimism: 'happy', relief: 'happy', pride: 'smug', realization: 'curious' };
 const NEUTRAL = ['neutral', 'normal', 'base', 'default', 'idle', 'standing', 'stand'];
 /* Card Creator's rule for an idle clip, so both extensions agree on which of her files loop */
 const IDLE_CLIP = /\.gif$|(?:^|[-_ ])(idle|breath|cycle|bounce|sway|flourish|wave)(?:[-_. ]|$)/i;
@@ -419,7 +423,7 @@ function mount() {
   <div id="duet-bg" class="dv-bg" aria-hidden="true"></div>
   <div id="duet-her" class="dv-her" aria-hidden="true"></div>
   <figure class="dv-fig l" id="duet-fig-l" data-act="nav" data-nav="cast" data-side="l" title="You. Tap to change"></figure>
-  <figure class="dv-fig r" id="duet-fig-r"></figure>
+  <figure class="dv-fig r" id="duet-fig-r"><button type="button" id="duet-sign" class="dv-sign" data-act="sign" hidden></button></figure>
   <aside id="duet-game" class="dv-game" aria-label="Game panel" hidden></aside>
   <div id="duet-subl" hidden></div>
   <div id="duet-drift" hidden></div>
@@ -441,6 +445,7 @@ function mount() {
       <button type="button" class="dv-plus" data-act="nav" data-nav="cast" data-side="r" data-feature="cast" data-duet-tip="Add or create a character" aria-label="Add or create a character">+</button>
     </header>
     <button type="button" id="duet-untuck" data-act="box-tuck" aria-label="Open the chat again"><b>▴ Chat</b><span></span></button>
+    <div id="duet-work" class="dv-work"><div id="duet-work-now" role="status"></div><div id="duet-work-auto"></div></div>
     <div id="duet-pop" class="dv-pop" role="dialog" aria-label="Chat box tools" hidden></div>
     <div id="duet-sug" class="dv-sug" hidden aria-label="Suggested replies"></div>
     <div class="dv-write">
@@ -456,6 +461,7 @@ function mount() {
         <button type="button" class="dv-ic" data-act="nav" data-nav="library" data-feature="library" data-duet-tip="Her pictures" aria-label="Her pictures">${TOOL_ICONS.brush}</button>
         <button type="button" class="dv-ic" data-act="pop" data-pop="bg" data-duet-tip="Background" aria-label="Background">${TOOL_ICONS.photo}</button>
         <button type="button" class="dv-ic" data-act="pop" data-pop="voice" data-duet-tip="Voice: read the lines aloud" aria-label="Voice">♪</button>
+        <button type="button" class="dv-ic" data-act="pop" data-pop="send" data-duet-tip="Send by itself after a quiet minute" aria-label="Send by itself">⏱</button>
         <button type="button" class="dv-ic" data-act="pop" data-pop="look" data-duet-tip="Look: text size, bubbles, glow" aria-label="Look">✦</button>
         <button type="button" class="dv-ic" id="duet-short-btn" data-act="box-short" data-duet-tip="Tall or short chat" aria-label="Short chat">◱</button>
         <button type="button" class="dv-ic" data-act="box-tuck" data-duet-tip="Tuck the chat away" aria-label="Tuck the chat away">▾</button>
@@ -471,8 +477,8 @@ function mount() {
   </form>
   <div id="duet-under" class="dv-under">
     <button type="button" class="dv-uic" data-act="show-column" data-duet-tip="Show the SillyTavern chat column" aria-label="Show the SillyTavern chat column">${icon('chat')}</button><span class="dv-ulbl">ST chat</span>
-    <button type="button" class="dv-uic" data-act="pop" data-pop="idle" data-duet-tip="Idle pose: how she stands between moods" aria-label="Idle pose">${TOOL_ICONS.idle}</button><span class="dv-ulbl">Idle pose</span>
-    <button type="button" class="dv-uic" id="duet-calm" data-act="calm" aria-pressed="false" data-duet-tip="Calm: one still pose, no loops" aria-label="Calm">${icon('still')}</button><span class="dv-ulbl">Calm</span>
+    <button type="button" class="dv-uic" data-act="pop" data-pop="idle" data-duet-tip="Her moves: every moving clip she has" aria-label="Her moves">${TOOL_ICONS.idle}</button><span class="dv-ulbl">Her moves</span>
+    <button type="button" class="dv-uic" id="duet-calm" data-act="calm" aria-pressed="false" data-duet-tip="Calm: one gentle moving loop, no other changes" aria-label="Calm">${icon('still')}</button><span class="dv-ulbl">Calm</span>
     <button type="button" class="dv-uic" data-act="nav" data-nav="settings" data-duet-tip="Stage settings" aria-label="Settings">${icon('gear')}</button><span class="dv-ulbl">Settings</span>
   </div>
   <button type="button" id="duet-muse" data-act="muse" aria-label="Muse, the stage dragon" data-duet-tip="Muse">
@@ -661,9 +667,8 @@ function gameHTML(ctx, ch) {
     const rel = relOf(notes, h);
     const relNow = statusOf(rel.id);
     const name = ch?.name || ctx.name2 || 'Her';
-    const meter = (k, label, value, color, extra = '') => `<div class="dv-meter" data-bar="${k}" style="--m:${color}"><span>${label}</span>${extra}<i><s style="width:${value}%"></s></i></div>`;
     const bars = h
-        ? HEART_BARS.map(([k, label, c]) => meter(k, esc(label), pct(h[k]), c, `<b>${pct(h[k])}</b>`)).join('')
+        ? `<p class="dv-note">${esc(metersNote({ scoring: !!ctx.extensionSettings?.['st-card-creator']?.heartScore, stage }))}</p>${HEART_BARS.map(([k, , c]) => meterHTML({ k, value: pct(h[k]), color: c, open: S.meterOpen === k, esc })).join('')}`
         : `<p class="dv-note">Card Creator's 💗 Right now fills these six bars. Open it once for ${esc(name)} and they show up here.</p>`;
     const by = (k) => notes.mine.includes(k) ? '<em class="dv-by" data-by="you">yours</em>' : notes.ai.includes(k) && notes[k] ? '<em class="dv-by" data-by="ai">AI</em>' : '';
     const auto = sceneFillOn(ctx);
@@ -930,6 +935,7 @@ function paintBox() {
     const form = document.getElementById('duet-composer');
     if (!scene || !form) return;
     scene.dataset.bubbles = b.bubbles;
+    scene.dataset.tint = b.typing.color ? 'on' : 'off';
     scene.classList.toggle('is-glow', b.glow);
     scene.classList.toggle('is-short', b.short);
     scene.classList.toggle('is-tucked', b.tucked);
@@ -964,7 +970,7 @@ function renderPop() {
     const ch = activeChar(ctx);
     host.innerHTML = popHTML(kind, {
         box: prefs().box, textScale: Number(hooks.settings().textScale) || 1, esc, bgs: S.pop.bgs, idles: S.pop.idles,
-        idle: prefs().box.idle[ch?.avatar] || '', out: prefs().box.loop.out[ch?.avatar] || [], size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f),
+        idle: prefs().box.idle[ch?.avatar] || '', out: prefs().box.loop.out[ch?.avatar] || [], now: document.getElementById('duet-fig-r')?.dataset.pic || '', sign: kind === 'idle' ? signNow()[1] : '', size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f),
     });
 }
 
@@ -989,6 +995,10 @@ async function openPop(kind) {
         const pool = pack.list.filter((s) => clips.has(s.path) || NEUTRAL.includes(String(s.label).toLowerCase()));
         const clean = [];
         for (const s of pool) if (!(await isBoxed(s.path))) clean.push(s);
+        const moving = new Set(await movingOnly(clean.map((s) => s.path)));
+        const films = await herVideos(ch, [...moving]);
+        const list = moving.size || films.length ? [...clean.filter((s) => moving.has(s.path)), ...films.map((path) => ({ path }))] : clean;
+        clean.splice(0, clean.length, ...list.map((s) => ({ ...s, name: moveName(s.path, FEELINGS, ch?.name) })));
         S.pop.idles = clean;
     } else return;
     if (S.pop.kind === kind) renderPop();
@@ -1007,6 +1017,9 @@ function boxChange(el) {
     else if (k === 'typeOn') { b.typing.on = el.checked; typist.finish(); S.logSig = ''; renderLog(); }
     else if (k === 'typeSpeed') b.typing.speed = Number(el.value);
     else if (k === 'typeStyle') { b.typing.style = el.value; S.logSig = ''; renderLog(); }
+    else if (k === 'typeColor') { b.typing.color = el.checked; S.logSig = ''; renderLog(); }
+    else if (k === 'autoSend') { b.autosend.on = el.checked; b.autosend.asked = true; auto.poke(true); }
+    else if (k === 'autoSecs') { b.autosend.secs = Number(el.value); const out = document.getElementById('duet-auto-secs'); if (out) out.textContent = `${b.autosend.secs} s`; }
     else if (k === 'loopOn') { b.loop.on = el.checked; renderSprites().catch(() => {}); }
     else if (k === 'loopStay') b.loop.stay = Number(el.value);
     else if (k === 'bgA') b.bgA = Number(el.value);
@@ -1033,9 +1046,10 @@ function renderSug() {
     if (!box) return;
     const ctx = getCtx();
     if (S.sug.length && (S.sugKey !== sugKeyOf(ctx) || !featureOn(prefs(), 'suggest'))) S.sug = [];
+    S.sugShown = S.sug.length ? S.sug : choiceIdeas(ctx);
     const html = !featureOn(prefs(), 'suggest') ? '' : S.sugBusy
         ? '<span class="wait">Thinking of replies…</span>'
-        : S.sug.map((text, i) => `<button type="button" data-act="use-sug" data-i="${i}">${esc(text)}</button>`).join('');
+        : S.sugShown.map((text, i) => `<button type="button" data-act="use-sug" data-i="${i}">${esc(text)}</button>`).join('');
     if (box.dataset.sig !== html) {
         box.dataset.sig = html;
         box.innerHTML = html;
@@ -1062,22 +1076,29 @@ async function suggest(auto) {
         if (!auto) toast('info', 'Connect an API in SillyTavern first. Suggestions use that connection.');
         return;
     }
+    if (auto && choicesOn(ctx)) return;      /* Choices already makes ideas for this line */
+    S.sugBusy = true;
+    renderComposerState();
+    await whenFree();
+    const talk = getCtx();
+    if (S.busy || !lastSpeakerIsChar(talk)) { S.sugBusy = false; renderComposerState(); return; }
     const you = personaName(ctx);
     const her = last.name || ctx.name2 || 'her';
+    const past = (S.sugPast || []).slice(-9);
     const type = SUG_TYPES.find((t) => t[0] === prefs().sugType) || SUG_TYPES[0];
-    const key = sugKeyOf(ctx);
-    S.sugBusy = true;
+    const key = sugKeyOf(talk);
     S.sug = [];
     renderComposerState();
     try {
-        const raw = await quietAnswer(ctx, `Pause the roleplay. Write three different short replies that ${you} could say next, answering ${her}'s latest line. Style: ${type[2]}. Each reply is one sentence under 18 words, in ${you}'s own voice, first person. Output only the three replies, one per line. No numbering, no quotes, no names, no commentary.`, 140);
-        const list = parseSug(raw);
+        const raw = await quietAnswer(ctx, `Pause the roleplay. Write three different short replies that ${you} could say next, answering ${her}'s latest line. Style: ${type[2]}. Each reply is one sentence under 18 words, in ${you}'s own voice, first person. Output only the three replies, one per line. No numbering, no quotes, no names, no commentary.${past.length ? ` They must be new, nothing like these: ${past.join(' / ')}` : ''}`, 140);
+        const list = cleanIdeas(parseSug(raw), { said: yourLines(talk), max: 3 });
         if (sugKeyOf(getCtx()) !== key) return;   /* the chat moved on while the model was thinking */
         if (!list.length) {
             if (!auto) toast('warning', 'No suggestions came back. Try again, or pick another reply type.');
             return;
         }
         S.sug = list;
+        S.sugPast = [...past, ...list];
         S.sugKey = key;
     } catch (e) {
         console.warn('[st-duet-stage] suggest', e);
@@ -1089,9 +1110,10 @@ async function suggest(auto) {
 }
 
 function useSug(i) {
-    const text = S.sug[Number(i)];
+    const text = (S.sugShown || S.sug)[Number(i)];
     const ta = document.getElementById('duet-ta');
     if (!text || !ta) return;
+    auto.poke(true);
     ta.value = text;
     ta.focus();
 }
@@ -1135,7 +1157,7 @@ function turnHTML(message, index, isLast) {
     }
     const live = isLast ? ' data-live="1"' : '';
     const emo = kind === 'them' ? herEmoji(text) : '';
-    return `<article class="dv-turn ${kind}"${live}><div class="bubble"><b>${esc(name)}</b><div class="body">${formatMes(text, message, index)}</div>${emo ? `<span class="dv-emo" aria-hidden="true">${emo}</span>` : ''}${inner}${swipe}</div></article>`;
+    return `<article class="dv-turn ${kind}"${live}><div class="bubble"><b>${esc(name)}</b><div class="body">${kind === 'them' ? dress(formatMes(text, message, index), text) : formatMes(text, message, index)}</div>${emo ? `<span class="dv-emo" aria-hidden="true">${emo}</span>` : ''}${inner}${swipe}</div></article>`;
 }
 
 function renderLog() {
@@ -1161,8 +1183,15 @@ function typingStyle() {
     return styleFor(card, prefs().box.typing.style);
 }
 
+/* more life in their lines: emoji between sentences and color on big words. Only what you see; the saved line stays as it is */
+function dress(html, text) {
+    const t = prefs().box.typing;
+    const more = sprinkle(html, { mood: moodIn(text) || heartsOf(activeChar(getCtx()))?.emo || '', style: typingStyle(), amount: t.emoji });
+    return t.color ? tint(more) : more;
+}
+
 function herEmoji(text) {
-    return prefs().box.typing.on ? emojiFor(text, moodIn(text) || heartsOf(activeChar(getCtx()))?.emo || '', typingStyle()) : '';
+    return prefs().box.typing.emoji !== 'none' ? emojiFor(text, moodIn(text) || heartsOf(activeChar(getCtx()))?.emo || '', typingStyle()) : '';
 }
 
 function typingAllowed() {
@@ -1257,7 +1286,7 @@ async function renderSprites() {
         idlePin: right ? box.idle[right.avatar] || '' : '',
         phase,
         calm: s.calm,
-        loops: box.loop.on && !s.calm,
+        loops: box.loop.on,
         out: right ? box.loop.out[right.avatar] || [] : [],
         pin: right ? prefs().pins[right.avatar] || '' : '',
         mood: tag,
@@ -1265,7 +1294,11 @@ async function renderSprites() {
         idle: habitOn(ctx),
         turn,
     }, token);
+    /* a still expression is only a quick look before she moves again */
+    const fig = document.getElementById('duet-fig-r');
+    if (phase === 'feel' && box.loop.on && fig && token === spriteToken && !S.herLoop) idle.brief(4500);
     S.figFor = who;
+    paintSign();
     place();
 }
 
@@ -1310,7 +1343,7 @@ function idleTick() {
     fig.classList.toggle('is-listening', now - (S.typedAt || 0) < 3500);
     if (typist.live) idle.hold();
     idle.tick();
-    const still = prefs().calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const phase = idle.phase();
     if (phase !== S.idlePhase || (phase === 'rest' && !still && idle.due())) {
         renderSprites().catch((e) => console.warn('[st-duet-stage] idle', e));
@@ -1318,6 +1351,35 @@ function idleTick() {
         if (S.fidgetAt) fidget(fig);
         S.fidgetAt = now + 40000 + Math.random() * 40000;
     }
+}
+
+/* the video loops in her SillyTavern gallery that are not already in her pictures as a moving clip */
+async function herVideos(ch, clips) {
+    if (!ch) return [];
+    const names = [...new Set([ch.name, String(ch.avatar || '').replace(/\.[^.]+$/, '')].filter(Boolean))];
+    return newVideos(await galleryVideos(names, jsonHeaders()), clips, { feel: moodWord, who: ch.name });
+}
+
+/* the sign under her: is she moving, and if not, why not */
+function signNow() {
+    const ch = activeChar(getCtx());
+    const fig = document.getElementById('duet-fig-r');
+    const pic = fig?.dataset.pic || '';
+    return signOf({
+        pic: S.herLoop || isVideo(pic) || /\.gif$/i.test(pic) ? pic : '', moves: S.moves || 0, pinned: !!prefs().pins[ch?.avatar], loops: prefs().box.loop.on,
+        calm: prefs().calm, noMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, name: moveName(pic, FEELINGS, ch?.name),
+    });
+}
+function paintSign() {
+    const el = document.getElementById('duet-sign');
+    if (!el) return;
+    const on = habitOn(getCtx()) && featureOn(prefs(), 'sprites') && !!activeChar(getCtx());
+    const [state, words] = on ? signNow() : ['', ''];
+    if (el.hidden === on) el.hidden = !on;
+    if (el.dataset.state !== state) el.dataset.state = state;
+    if (el.textContent !== words) el.textContent = words;
+    const line = document.querySelector('#duet-pop .dv-now');
+    if (line && line.textContent !== words) line.textContent = words;
 }
 
 /* you tapped her: a small hop, and one of her brighter clips or pictures for a moment */
@@ -1328,12 +1390,13 @@ async function tapHer() {
     if (!ch || !fig) return;
     hop(fig);
     const box = prefs().box;
-    if (!box.loop.on || !habitOn(ctx) || prefs().calm || prefs().pins[ch.avatar] || S.busy || !featureOn(prefs(), 'sprites')) return;
+    if (prefs().calm) return;
+    if (!box.loop.on || !habitOn(ctx) || prefs().pins[ch.avatar] || S.busy || !featureOn(prefs(), 'sprites')) return;
     const pack = await loadSprites(ch);
     const out = box.loop.out[ch.avatar] || [];
     const bright = ['happy', 'smug', 'flirty', 'flustered', 'surprised'];
     const fits = (p) => bright.includes(clipMood(p)) && !out.includes(bare(p)) && !idle.isBad(p) && bare(p) !== fig.dataset.pic;
-    const clips = idleClips(ch, pack).filter((p) => isMoving(p) && fits(p));
+    const clips = [...await movingOnly(idleClips(ch, pack)), ...await herVideos(ch, idleClips(ch, pack))].filter(fits);
     let pool = clips.length ? clips : pack.list.map((x) => x.path).filter(fits);
     while (pool.length) {
         const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1367,30 +1430,35 @@ async function paintFigure(id, ch, opts, token) {
         const pinned = opts.pin && pack.list.find((s) => String(s.path).split('?')[0] === opts.pin);
         if (pinned) { url = pinned.path; sprite = true; }
         const tidy = !pinned && featureOn(prefs(), 'cleanpics');
-        const chosen = opts.idlePin && pack.list.find((s) => String(s.path).split('?')[0] === opts.idlePin);
-        const clips = opts.idle && !opts.calm ? idleClips(ch, pack).filter((c) => !idle.isBad(c) && !(opts.out || []).includes(bare(c))) : [];
+        const named = opts.idle ? idleClips(ch, pack).filter((c) => !idle.isBad(c)) : [];
+        const moving = opts.loops ? [...await movingOnly(named), ...await herVideos(ch, named)].filter((c) => !idle.isBad(c)) : [];
+        if (token !== spriteToken) return;
+        /* someone with moving clips never rests on a still, not even one picked before those clips came */
+        const clips = moving.length ? moving.filter((c) => !(opts.out || []).includes(bare(c))) : named;
+        const pose = moving.length ? moving.find((c) => bare(c) === opts.idlePin) : opts.idlePin && pack.list.find((s) => bare(s.path) === opts.idlePin)?.path;
+        const chosen = pose ? { path: pose } : null;
+        S.moves = moving.length;
         if (!url && opts.phase === 'act' && !idle.isBad(idle.actPath())) { url = idle.actPath(); sprite = !!url; loop = isMoving(url); }
         if (!url && opts.phase === 'rest') {
             /* between messages: the pose you chose, or the next clip of her loop */
             if (chosen) url = chosen.path;
             else if (opts.loops) {
-                const mix = mixFor(clips, { feeling: moodWord(opts.mood || String(opts.expression?.label || '')), moodOf: clipMood });
-                const wait = dwell(prefs().box.loop.pace, { alone: Date.now() - (S.stirred || 0) > 45000 });
+                /* Calm: one gentle clip that goes on and on. Otherwise the next one when this one has had its turn */
+                const mix = mixFor(moving.length ? (clips.length ? clips : moving) : [], { feeling: moodWord(String(opts.expression?.label || '') || opts.mood), moodOf: clipMood, quiet: opts.calm });
+                const wait = opts.calm ? 1e9 : dwell(prefs().box.loop.pace, { alone: Date.now() - (S.stirred || 0) > 45000 });
                 url = idle.clip(mix, wait);
                 while (url && tidy && await isBoxed(url)) { idle.drop(url); url = idle.clip(mix, wait); }
-                if (token !== spriteToken) return;
-            } else if (opts.calm) {
-                /* Calm: one still pose, no loops */
-                const stills = pack.list.filter((s) => !isMoving(s.path));
-                for (const label of NEUTRAL) { url = url || bestSprite(stills, label); }
-                if (url && tidy) url = await tidyPick(url, stills);
                 if (token !== spriteToken) return;
             }
             if (url) { sprite = true; loop = true; }
         }
-        /* a feeling: her own moving clip for it comes before a still */
-        if (!url && opts.loops && opts.expression?.label && !NEUTRAL.includes(opts.expression.label)) {
-            const own = clips.filter((c) => isMoving(c) && fileStem(c).split(/[-_ .]+/)[0] === opts.expression.label);
+        /* a feeling: her moving clip for exactly that comes first, then one with the same mood, and only then a still */
+        const felt = String(opts.expression?.label || '').toLowerCase();
+        const feltWord = felt && !NEUTRAL.includes(felt) ? felt : opts.mood;
+        if (!url && moving.length && feltWord) {
+            const exact = clips.filter((c) => fileStem(c).split(/[-_ .]+/)[0] === feltWord);
+            const near = clips.filter((c) => clipMood(c) === moodWord(feltWord));
+            const own = exact.length ? exact : near;
             for (let i = 0; i < own.length && !url; i++) {
                 const c = own[(opts.turn + i) % own.length];
                 if (!tidy || !(await isBoxed(c))) { url = c; sprite = true; loop = true; }
@@ -1407,7 +1475,6 @@ async function paintFigure(id, ch, opts, token) {
             url = bestSprite(pack.list, label);
             sprite = !!url;
         }
-        if (opts.calm && isMoving(url)) url = bestSprite(pack.list.filter((s) => !isMoving(s.path)), label || opts.mood) || url;
         if (url && tidy && !loop) {
             url = await tidyPick(url, pack.list);
             if (token !== spriteToken) return;
@@ -1440,6 +1507,7 @@ async function paintFigure(id, ch, opts, token) {
             }
         }
     }
+    if (id === 'duet-fig-r') S.herLoop = loop && isMoving(url);
     const small = opts.fallbackUrl || (ch ? thumb('avatar', ch.avatar) : '');
     if (!url) url = opts.full || small;
     showPicture(fig, {
@@ -1451,9 +1519,25 @@ async function paintFigure(id, ch, opts, token) {
 
 /* ---------------- chat actions ---------------- */
 
+/* what happens after the run you started ended without a line: keep what is needed to try once more */
+function noteFail(type) {
+    if (S.stopped) return;      /* you pressed Stop: that is not a failure */
+    S.fail = { type };
+    paintWork();
+}
+
+async function tryAgain() {
+    const { type } = S.fail || {};
+    S.fail = null;
+    paintWork();
+    if (type === 'unsent') { await send(); return; }
+    if (type === 'swipe' || type === 'regenerate') { await reroll(); return; }
+    await continueChat();
+}
+
 async function send() {
     const ctx = getCtx();
-    if (S.busy) return;
+    if (S.busy || S.queued) return;
     if (!activeChar(ctx) && !ctx.groupId) {
         toast('info', 'Pick a character in Cast first.');
         openDrawer('cast');
@@ -1465,18 +1549,45 @@ async function send() {
         toast('info', 'Write a line, or press Continue.');
         return;
     }
+    auto.cancel();
+    S.fail = null;
+    if (ta) ta.value = '';
+    const giveBack = () => { if (ta && !ta.value.trim()) ta.value = text; };
+    const room = ctx.chatId;
+    /* a background ask is running: SillyTavern would mix the two up, so this waits for it */
+    if (stGenerating()) {
+        S.queued = true;
+        paintWork();
+        await whenFree();
+        S.queued = false;
+        if (getCtx().chatId !== room || S.busy || stGenerating()) { giveBack(); S.fail = getCtx().chatId === room ? { type: 'unsent' } : null; paintWork(); return; }
+    }
     const box = document.getElementById('send_textarea');
     if (box) {
         box.value = text;
         box.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    if (ta) ta.value = '';
+    const lines = (ctx.chat || []).length;
+    S.sending = true;
+    S.stopped = false;
+    paintWork();
     try {
-        await ctx.generate('normal');
+        await getCtx().generate('normal');
+        /* not connected, or refused: SillyTavern leaves the line in its own box and says nothing here */
+        if (box && box.value === text && !text.trim().startsWith('/') && getCtx().chatId === room && (getCtx().chat || []).length === lines) {
+            box.value = '';
+            giveBack();
+            noteFail('unsent');
+        }
     } catch (e) {
         console.warn('[st-duet-stage] generate', e);
-        toast('error', 'Send did not finish. Check the API connection in SillyTavern.');
-        if (ta && !ta.value) ta.value = text;
+        /* your line is already in the chat: only her answer is missing, so trying again must not send the line twice */
+        const landed = (getCtx().chat || []).slice(lines).some((m) => m?.is_user);
+        if (!landed) giveBack();
+        noteFail(landed ? 'normal' : 'unsent');
+    } finally {
+        S.sending = false;
+        paintWork();
     }
     scheduleRender();
 }
@@ -1493,7 +1604,7 @@ async function continueChat() {
         else await ctx.generate('normal');
     } catch (e) {
         console.warn('[st-duet-stage] continue', e);
-        toast('error', 'Continue did not finish. Check the API connection in SillyTavern.');
+        noteFail('normal');
     }
 }
 
@@ -1509,7 +1620,7 @@ async function reroll() {
         else await ctx.generate('swipe');
     } catch (e) {
         console.warn('[st-duet-stage] reroll', e);
-        toast('error', 'Reroll did not finish. Check the API connection in SillyTavern.');
+        noteFail('swipe');
     }
 }
 
@@ -1530,6 +1641,55 @@ async function swipe(dir) {
         console.warn('[st-duet-stage] swipe', e);
     }
     scheduleRender();
+}
+
+/* ---------------- the working sign and auto-send ---------------- */
+
+const auto = makeAutoSend();
+
+function paintWork() {
+    const now = document.getElementById('duet-work-now');
+    if (!now) return;
+    const ctx = getCtx();
+    const chat = Array.isArray(ctx.chat) ? ctx.chat : [];
+    const last = chat[chat.length - 1];
+    const main = (S.busy && S.mainRun) || S.sending;
+    const got = main && !!S.run && !!last && !last.is_user && (chat.length > S.run.n || mesText(last) !== S.run.text) && !!mesText(last).trim() && mesText(last).trim() !== '...';
+    const name = String(activeChar(ctx)?.name || ctx.name2 || 'She').split(' ')[0];
+    const is = workingOf({
+        fail: S.fail, queued: S.queued, main, text: got, typing: typist.live, quiet: stGenerating() || (S.quiet && !!(S.sugBusy || S.fillBusy || S.innerBusy)),
+        what: S.sugBusy ? 'Writing reply ideas for you' : S.fillBusy ? 'Reading the scene' : S.innerBusy ? 'Listening to her inner voice' : '', name,
+    });
+    const state = is?.[0] || '';
+    if (state !== S.workState) { S.workState = state; S.workSince = Date.now(); }
+    const secs = Math.floor((Date.now() - (S.workSince || 0)) / 1000);
+    const count = is && secs >= 5 && ['thinking', 'queued', 'helper'].includes(state) ? `<small>${secs} s</small>` : '';
+    const icon = state === 'typing' ? '<i class="dots"><u></u><u></u><u></u></i>' : state === 'failed' ? '<i>⚠️</i>' : `<i class="bloom">${'<u></u>'.repeat(6)}</i>`;
+    const html = !is ? '' : state === 'failed'
+        ? `<span class="dv-pill" data-state="failed"><button type="button" data-act="work">${icon}<b>${esc(is[1])}</b></button><button type="button" data-act="work-close" aria-label="Close">✕</button></span>`
+        : `<span class="dv-pill" data-state="${state}">${icon}<b>${esc(is[1])}</b></span>`;
+    if (S.workSig !== html) { S.workSig = html; now.innerHTML = html; }
+    const pill = now.firstElementChild;
+    const tick = pill?.querySelector('small');
+    if (pill && count && !tick) pill.insertAdjacentHTML('beforeend', count);
+    else if (tick && tick.outerHTML !== count) { if (count) tick.textContent = `${secs} s`; else tick.remove(); }
+}
+
+function autoTick() {
+    paintWork();
+    const out = document.getElementById('duet-work-auto');
+    const ta = document.getElementById('duet-ta');
+    if (!out || !ta) return;
+    const a = prefs().box.autosend;
+    const left = auto.look({
+        on: a.on, secs: a.secs, text: ta.value, busy: S.busy || S.queued || S.sending || typist.live, listening: S.listening,
+        hidden: document.hidden || !document.hasFocus() || !!prefs().box.tucked || ta.offsetParent === null,
+    });
+    let html = '';
+    if (left === 0) send().catch((e) => console.warn('[st-duet-stage] auto-send', e));
+    else if (left !== null && left <= 10) html = `<span class="dv-pill" data-state="count"><b>Sending in ${left}</b><button type="button" data-act="auto-cancel">Cancel</button></span>`;
+    else if (!a.on && !a.asked && auto.waited() > 15 && ta.value.trim()) html = '<span class="dv-pill" data-state="offer"><b>Send by itself after a quiet minute?</b><button type="button" data-act="auto-yes">Turn on</button><button type="button" data-act="auto-no" aria-label="No thanks">✕</button></span>';
+    if (S.autoSig !== html) { S.autoSig = html; out.innerHTML = html; }
 }
 
 /* ---------------- drawers ---------------- */
@@ -1720,7 +1880,8 @@ function cardHTML() {
     if (!ch) return '<p class="dv-note">Pick their character in Cast. The card editor writes that SillyTavern character.</p>';
     const tags = Array.isArray(ch.tags) ? ch.tags.join(', ') : (ch.data?.tags || []).join?.(', ') || '';
     const world = ch.data?.extensions?.world || '';
-    return `<p class="dv-note">Editing ${esc(ch.name)}. Save writes the SillyTavern card. Lorebooks still open from SillyTavern.</p>
+    const hers = memoryList(`layer="her" avatar="${esc(ch.avatar)}"`);
+    return `${hers}${hers ? '<h4>Her card</h4>' : ''}<p class="dv-note">Editing ${esc(ch.name)}. Save writes the SillyTavern card. Lorebooks still open from SillyTavern.</p>
 <label>Name<input id="duet-card-name" type="text" value="${esc(ch.name || '')}"></label>
 <label>Description<textarea id="duet-card-description" rows="5">${esc(field(ch, 'description'))}</textarea></label>
 <label>Personality<textarea id="duet-card-personality" rows="4">${esc(field(ch, 'personality'))}</textarea></label>
@@ -1735,12 +1896,16 @@ function cardHTML() {
 <button type="button" class="primary" data-act="save-card">Save card</button>`;
 }
 
+/* Duet Agents 1.1.0 brings its own memory list as an element. Without that helper nothing extra shows */
+const memoryList = (attrs) => (customElements.get('duet-memory') ? `<duet-memory ${attrs}></duet-memory>` : '');
+
 function memoryHTML() {
     const ctx = getCtx();
-    if (!activeChar(ctx) && !ctx.groupId) return '<p class="dv-note">Open a chat first. Memory is stored in that chat.</p>';
+    const all = memoryList('layer="user"');
+    if (!activeChar(ctx) && !ctx.groupId) return all || '<p class="dv-note">Open a chat first. Memory is stored in that chat.</p>';
     const mem = ctx.chatMetadata?.duet_memory || '';
     const note = ctx.chatMetadata?.note_prompt || '';
-    return `<p class="dv-note">Duet memory is saved in this chat and added to the prompt SillyTavern sends. The author's note is SillyTavern's own note.</p>
+    return `${all}${all ? '<h4>Notes for this chat only</h4>' : ''}<p class="dv-note">Duet memory is saved in this chat and added to the prompt SillyTavern sends. The author's note is SillyTavern's own note.</p>
 <label>What she remembers<textarea id="duet-mem" rows="6">${esc(mem)}</textarea></label>
 <label>Author's note<textarea id="duet-note" rows="4">${esc(note)}</textarea></label>
 <button type="button" class="primary" data-act="save-memory">Save memory</button>`;
@@ -2346,6 +2511,7 @@ function toggleMic() {
         toast('warning', 'The microphone did not start.');
     };
     recognition.onresult = (ev) => {
+        auto.poke(true);
         let said = '';
         for (let i = ev.resultIndex; i < ev.results.length; i++) said += ev.results[i][0].transcript;
         if (ta) ta.value = `${base}${base && said ? ' ' : ''}${said}`;
@@ -2373,6 +2539,9 @@ function linesOf(text) {
 
 function tickOverlays() {
     idleTick();
+    paintSign();
+    renderSug();
+    tidyChoices(getCtx(), savePrefs);
     const s = prefs();
     const subl = document.getElementById('duet-subl');
     const drift = document.getElementById('duet-drift');
@@ -2874,18 +3043,36 @@ const actions = {
     'toggle-info': () => flipBox('noInfo'),
     'voice-say': () => { if (!sayLine(lastHerLine(), prefs().box.voice)) toast('info', 'There is no line to read yet.'); },
     'voice-stop': () => hush(),
+    'look-emoji': (el) => { prefs().box.typing.emoji = el.dataset.k; savePrefs(); S.logSig = ''; renderLog(); renderPop(); },
+    work: () => { if (S.fail) tryAgain(); },
+    'work-close': () => { S.fail = null; paintWork(); },
+    'auto-cancel': () => { auto.cancel(); paintWork(); },
+    'auto-yes': () => { Object.assign(prefs().box.autosend, { on: true, asked: true }); savePrefs(); auto.poke(true); paintWork(); },
+    'auto-no': () => { prefs().box.autosend.asked = true; savePrefs(); paintWork(); },
     'look-bubbles': (el) => { prefs().box.bubbles = el.dataset.k; savePrefs(); paintBox(); renderPop(); },
     'bg-pick': (el) => { prefs().box.bg = el.dataset.file || ''; savePrefs(); paintBox(); renderPop(); },
     'idle-pick': (el) => {
         const who = activeChar(getCtx())?.avatar;
         if (!who) return;
         if (el.dataset.path) prefs().box.idle[who] = el.dataset.path; else delete prefs().box.idle[who];
+        idle.rest();
         savePrefs();
         renderPop();
         renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
     },
+    meter: (el) => { S.meterOpen = S.meterOpen === el.dataset.k ? '' : el.dataset.k; S.gameSig = ''; renderGame(); },
+    'move-play': (el) => { idle.touch(el.dataset.path, 20000); renderSprites().catch((e) => console.warn('[st-duet-stage] move', e)); setTimeout(renderPop, 700); },
     'loop-pace': (el) => { prefs().box.loop.pace = el.dataset.k; savePrefs(); renderPop(); },
     'loop-move': (el) => { prefs().box.loop.move = el.dataset.k; savePrefs(); paintBox(); renderPop(); },
+    sign: () => {
+        const who = activeChar(getCtx())?.avatar;
+        const [state] = signNow();
+        if (state === 'held' && prefs().pins[who]) { delete prefs().pins[who]; idle.rest(); }
+        else if (state === 'held' && !prefs().box.loop.on) { prefs().box.loop.on = true; idle.rest(); }
+        else { openPop('idle'); return; }
+        savePrefs();
+        renderSprites().catch((e) => console.warn('[st-duet-stage] sign', e));
+    },
     'loop-out': (el) => {
         const who = activeChar(getCtx())?.avatar;
         if (!who) return;
@@ -3160,6 +3347,24 @@ function stGenerating() {
     return !!(stop && getComputedStyle(stop).display !== 'none');
 }
 
+/* one background ask at a time: two at once shorten each other's answers, and SillyTavern drops a Send in between */
+async function whenFree(most = 60000) {
+    const from = Date.now();
+    while (stGenerating() && Date.now() - from < most) await new Promise((done) => setTimeout(done, 250));
+}
+
+/* "Send selected" in Choices clears its ideas and presses Send, which SillyTavern ignores while a background ask runs. Press it again once that ask is done */
+function mindChoiceSend() {
+    setTimeout(async () => {
+        const ta = document.getElementById('send_textarea');
+        const text = ta?.value || '';
+        if (!text.trim() || !stGenerating()) return;
+        toast('info', 'Sending it as soon as the AI is free.');
+        await whenFree();
+        if (ta.value === text) document.getElementById('send_but')?.click();
+    }, 300);
+}
+
 function watchBusy() {
     clearTimeout(S.busyWatch);
     S.busyWatch = setTimeout(function look() {
@@ -3184,6 +3389,7 @@ function afterHerReply() {
     if (hers && prefs().box.voice.auto) sayLine(mesText(last), prefs().box.voice);
     if (!hers && !sugAuto) return;
     setTimeout(async () => {
+        await whenFree();
         if (hers) await fillScene(true).catch((e) => console.warn('[st-duet-stage] scene notes', e));
         if (sugAuto) await suggest(true).catch((e) => console.warn('[st-duet-stage] suggest', e));
     }, 900);
@@ -3199,6 +3405,14 @@ function onStageEvent(key, args) {
         }
         S.busy = true;
         S.quiet = false;
+        S.mainRun = true;
+        S.fail = null;
+        S.stopped = false;
+        {
+            const chat = Array.isArray(getCtx().chat) ? getCtx().chat : [];
+            const last = chat[chat.length - 1];
+            S.run = { type, n: chat.length, text: last && !last.is_user ? mesText(last) : '', sid: type === 'swipe' ? last?.swipe_id : undefined };
+        }
         armTyping(type);
         renderComposerState();
         scheduleRender();
@@ -3206,11 +3420,21 @@ function onStageEvent(key, args) {
         return;
     }
     if (key === 'GENERATION_ENDED' || key === 'GENERATION_STOPPED') {
-        const wasQuiet = S.quiet;
+        /* another extension's background ask can start before her reply has ended, so the first end after a real start is hers */
+        const wasQuiet = !S.mainRun;
+        if (key === 'GENERATION_ENDED') S.mainRun = false;
         clearTimeout(S.busyWatch);
         S.busy = false;
-        S.quiet = false;
-        if (!wasQuiet && key === 'GENERATION_STOPPED') { S.arm = null; typist.finish(); }
+        if (wasQuiet) S.quiet = false;
+        if (key === 'GENERATION_STOPPED') { S.arm = null; S.run = null; S.stopped = true; typist.finish(); }
+        const run = S.run;
+        if (!wasQuiet && key === 'GENERATION_ENDED' && run) setTimeout(() => {
+            /* the run ended: a new line, or nothing at all? Another run or another chat makes the question moot */
+            if (S.run !== run || S.busy) return;
+            S.run = null;
+            const chat = getCtx().chat || [];
+            if (chat.length && !cameBack(run, chat, run.type)) noteFail(run.type);
+        }, 700);
         if (!wasQuiet && key === 'GENERATION_ENDED') {
             typist.end();
             const arm = S.arm;
@@ -3222,6 +3446,9 @@ function onStageEvent(key, args) {
     }
     if (key === 'CHAT_CHANGED' || key === 'CHAT_LOADED') {
         S.arm = null;
+        S.run = null;
+        S.fail = null;
+        S.sugPast = [];
         typist.finish();
         S.logShow = 120;
         S.logEnd = true;
@@ -3291,6 +3518,7 @@ export function bootVn(api) {
         if (S.drawer === 'chats') fillChatList();
         if (S.drawer === 'library') fillLibrary().catch((e) => console.warn('[st-duet-stage] library', e));
     });
+    document.addEventListener('click', (ev) => { if (ev.target.closest?.('.st-choices-send-selected')) mindChoiceSend(); }, true);
     document.addEventListener('pointerdown', (ev) => {
         if (S.pop.kind && !ev.target.closest?.('#duet-pop, [data-pop]')) { S.pop.kind = ''; renderPop(); }
     }, true);
@@ -3305,7 +3533,9 @@ export function bootVn(api) {
     });
     S.stirred = Date.now();
     for (const kind of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(kind, () => { S.stirred = Date.now(); }, { capture: true, passive: true });
-    document.getElementById('duet-ta')?.addEventListener('input', (ev) => { if (ev.isTrusted) S.typedAt = Date.now(); });
+    document.getElementById('duet-ta')?.addEventListener('input', (ev) => { if (ev.isTrusted) { S.typedAt = Date.now(); auto.poke(true); } });
+    for (const kind of ['pointerdown', 'keydown']) document.getElementById('duet-composer')?.addEventListener(kind, () => auto.poke());
+    setInterval(autoTick, 500);
     /* SillyTavern settles on her expression a moment after the line lands. Follow it then, not at the next click */
     const holder = document.getElementById('expression-holder');
     if (holder) new MutationObserver(() => {

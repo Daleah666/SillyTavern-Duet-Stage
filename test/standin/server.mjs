@@ -39,6 +39,9 @@ http.createServer((req, res) => {
     }
     if (p === '/api/extensions/version') return send(res, 200, 'application/json', JSON.stringify({ isUpToDate: true, currentBranchName: 'main', currentCommitHash: 'mock' }));
     if (p === '/api/sprites/get') return send(res, 200, 'application/json', '[]');
+    if (p === '/api/images/folders') return send(res, 200, 'application/json', '["Bambi"]');
+    if (p === '/api/images/list') return send(res, 200, 'application/json', '["bambi-spin.webm","happy-bounce.webm","still.png"]');
+    if (p.startsWith('/user/images/')) return send(res, 200, 'video/webm', fs.readFileSync(path.join(here, 'move.webm')));
     if (p === '/api/backgrounds/all') return send(res, 200, 'application/json', JSON.stringify({ images: [{ filename: 'night sky.jpg' }, 'sunset.jpg'], config: {} }));
     if (p === '/api/characters/chats') return send(res, 200, 'application/json', JSON.stringify([{ file_name: 'Bambi - 2026-11-13.jsonl', mes: 'Hi babe', last_mes: '2026-11-13' }]));
     if (p.startsWith('/api/')) return send(res, 200, 'application/json', '{}');
