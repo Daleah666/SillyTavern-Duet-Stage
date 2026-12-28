@@ -15,6 +15,8 @@ export const FEATURES = [
     { id: 'sprites', label: 'Stage sprites', blurb: 'Show expression sprites on the stage. Off uses the avatar only.' },
     { id: 'stepaside', label: 'She steps aside', blurb: 'She moves into the free part of the stage when a menu opens, and you can drag her anywhere.' },
     { id: 'backstage', label: 'Mechanics stay hidden', blurb: 'BetterSimTracker and Card Creator send her numbers. This turns them into feelings before she reads them, so she stops naming meters. Their own numbers stay as they are.' },
+    { id: 'stats', label: 'Her stats', blurb: 'Eleven feelings in plain words that change how she acts. Some can go into overdrive. Set or switch off each one under Set the stats.' },
+    { id: 'mix', label: 'Mix', blurb: 'Tags for how she acts and how you act, tapped on and off under the chat box. They go out as a hidden note and are saved with the chat.' },
     { id: 'youfig', label: 'You on stage', blurb: 'Your own character stands on your side of the chat. In a small window you are a card in the info panel instead.' },
     { id: 'cleanpics', label: 'Skip boxed pictures', blurb: 'When a mood picture has a solid square behind it, the stage uses another one for the same mood. No file is changed.' },
     { id: 'subl', label: 'Subliminals', blurb: 'Short lines that drift across the stage.' },

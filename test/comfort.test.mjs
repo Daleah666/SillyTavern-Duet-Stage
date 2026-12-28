@@ -1,5 +1,6 @@
 import { clearVideo, moveName, newVideos, signOf } from '../moves.js';
-import { meterHTML, metersNote, nowOf } from '../meters.js';
+import { STATS, applyMoves, askFor, askLine, grownUp, nowOf, readMoves, statPrefs, statsHTML, statsOf, statsPrompt, valueOf } from '../stats.js';
+import { MIX, flip, mixHTML, mixOf, mixPrompt, mixVoice, okOwn, surprise } from '../mix.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { freeSpans, planStand } from '../stand.js';
@@ -246,13 +247,107 @@ test('her moves: plain names, twins counted once, see-through videos only, and a
     assert.equal(signOf({ ...base, pic: '' })[0], 'feel');
 });
 
-test('every bar says what it is, how she feels and what moves it', () => {
-    const esc = (s) => String(s);
-    for (const k of ['aff', 'trust', 'spark', 'comfort', 'jeal', 'energy']) for (const v of [0, 30, 50, 70, 100]) {
-        assert.ok(nowOf(k, v));
-        assert.match(meterHTML({ k, value: v, color: '#fff', open: true, esc }), /Low.*Middle.*High.*Goes up.*Goes down/s);
+const esc = (t) => String(t);
+const fresh = () => statPrefs({});
+
+test('eleven stats: plain words at every level, and no two change the same thing', () => {
+    assert.equal(STATS.length, 11);
+    assert.equal(new Set(STATS.map((x) => x.is)).size, 11);
+    for (const x of STATS) {
+        assert.equal(x.now.length, 5);
+        assert.equal(x.say.length, x.fire ? 4 : 3);
+        for (const v of [x.min || 0, 30, 50, 70, 100, ...(x.fire ? [150] : [])]) assert.ok(nowOf(x.k, v), `${x.k} ${v}`);
     }
-    assert.match(metersNote({ scoring: false, stage: 'Friendly' }), /move only when you set them/);
+    const acts = STATS.flatMap((x) => x.act).filter(Boolean);
+    assert.equal(new Set(acts).size, acts.length);
+    const s = fresh();
+    const r = statsOf(s, 'b.png', null);
+    r.v.spark = 160; r.v.team = -80;
+    const html = statsHTML(s, r, { open: 'spark', esc });
+    assert.match(html, /Low.*Middle.*High.*Overdrive.*Goes up.*Goes down/s);
+    assert.match(html, /is-over/);
+    assert.match(statsHTML(s, r, { setting: true, esc }), /min="-100" max="100"/);
+});
+
+test('stats follow Card Creator, go past 100, and never write to it', () => {
+    const s = fresh();
+    const h = { aff: 98, trust: 50, spark: 20, comfort: 40, jeal: 5, energy: 60, log: [{ t: 10, d: { aff: 2 } }] };
+    const copy = JSON.stringify(h);
+    let r = statsOf(s, 'b.png', h, 1000);
+    assert.equal(r.v.aff, 98, 'an old score is not counted again');
+    assert.equal(JSON.stringify(h), copy);
+    h.aff = 100; h.energy = 59; h.log.unshift({ t: 20, d: { aff: 5 } });
+    r = statsOf(s, 'b.png', h, 1000);
+    assert.equal(r.v.aff, 103); assert.equal(r.v.energy, 60, 'its energy only falls, ours is scored');
+    r = statsOf(s, 'b.png', h, 1000);
+    assert.equal(r.v.aff, 103, 'the same score counts once');
+    h.aff = 30; r = statsOf(s, 'b.png', h, 1000);
+    assert.equal(r.v.aff, 30, 'a bar set by hand there is followed');
+    r.v.aff = 150; s.calm.push('aff');
+    assert.equal(valueOf(s, r, 'aff'), 100, 'overdrive off');
+    r.v.energy = 20; r = statsOf(s, 'b.png', h, 1000 + 4 * 3600000);
+    assert.equal(r.v.energy, 40, 'she rests');
+});
+
+test('one ask scores the rest, once for each reply', () => {
+    const s = fresh();
+    assert.deepEqual(askFor(s, true, true), ['energy', 'heat', 'team', 'spell', 'loyal', 'torn']);
+    assert.equal(askFor(s, true, false).length, 11);
+    s.off.push('torn');
+    const keys = askFor(s, true, true);
+    assert.ok(!keys.includes('torn'));
+    assert.match(askLine(keys, 'Del', 'Bambi'), /Feelings: energy 0, heat 0/);
+    assert.equal(askLine([], 'a', 'b'), '');
+    const moves = readMoves('Scene: x\n**Feelings:** energy -1, heat: +9, team=2, torn 5, junk 3', keys);
+    assert.deepEqual(moves, { energy: -1, heat: 5, team: 2 });
+    const r = statsOf(s, 'b.png', null);
+    r.v.spark = 120;
+    assert.equal(applyMoves(s, r, moves, 'chat|4'), true);
+    assert.equal(r.v.heat, 15); assert.equal(r.v.spark, 118, 'overdrive cools by itself');
+    assert.equal(applyMoves(s, r, moves, 'chat|4'), false);
+    assert.equal(r.v.heat, 15);
+});
+
+test('she gets sentences, no numbers, and one feeling at most takes over', () => {
+    const s = fresh();
+    const r = statsOf(s, 'b.png', null);
+    Object.assign(r.v, { aff: 90, spark: 130, jeal: 180, trust: 10 });
+    const p = statsPrompt(s, r, { her: 'Bambi', you: 'Del' });
+    assert.equal((p.match(/takes over/g) || []).length, 1);
+    assert.match(p, /suspects a rival in everything Del says/);
+    assert.match(p, /pet names/); assert.match(p, /guarded/);
+    assert.ok(!/\d|\{you\}|spark|affection/i.test(p), p);
+    s.calm.push('jeal', 'spark');
+    assert.ok(!/takes over/.test(statsPrompt(s, r, { her: 'Bambi', you: 'Del' })));
+});
+
+test('cards for someone under 18 get no love stats and no Mix', () => {
+    for (const t of ['Age: 16, shy', 'a 15-year-old girl', 'high school girl', 'aged 12']) assert.equal(grownUp(t), false, t);
+    for (const t of ['Age: 20', 'valley-girl (age 24, 5\'10")', 'met him when she was 16 years old, now 25', 'a campus party girl, 21', 'an 18-year-old', 'Rules: no underage characters.', '']) assert.equal(grownUp(t), true, t);
+    const s = fresh();
+    const r = statsOf(s, 'k.png', null);
+    const html = statsHTML(s, r, { adult: false, esc });
+    assert.ok(!/Flirty|Turned on|Under your spell/.test(html));
+    assert.match(mixHTML(mixOf({}), { side: 'her', her: 'K', adult: false, own: [], esc }), /stays off/);
+});
+
+test('Mix: two sides, a safe note, surprises and your own tags', () => {
+    const m = mixOf({});
+    assert.equal(mixPrompt(m, { her: 'Bambi', you: 'Del' }), '');
+    flip(m, 'her', 'jealous'); flip(m, 'you', 'argue'); m.lose = true;
+    const p = mixPrompt(m, { her: 'Bambi', you: 'Del' });
+    assert.match(p, /Bambi clearly is jealous of anyone Del/);
+    assert.match(p, /Del clearly disputes what Bambi says/);
+    assert.match(p, /Never write Del's words, actions or choices/);
+    assert.match(p, /Luck is against Del/);
+    assert.match(p, /Everyone in this story is an adult/);
+    assert.match(p, /says stop/);
+    assert.match(mixVoice(m, { her: 'Bambi', you: 'Del' }), /disputes what Bambi says/);
+    flip(m, 'her', 'jealous'); assert.deepEqual(m.her, {});
+    for (let i = 0; i < 40; i++) { const g = surprise(m); assert.ok(g.length >= 2 && g.length <= 3); }
+    assert.equal(okOwn('always talks about shoes'), true);
+    for (const t of ['a schoolgirl', 'my student', 'she is 15 years old', 'teen idol']) assert.equal(okOwn(t), false, t);
+    assert.ok(MIX.every((o) => !/school|student|teacher|race/i.test(`${o.label} ${o.act}`)));
 });
 
 test('emoji and color are added around her words, never in tags, code or the words themselves', () => {

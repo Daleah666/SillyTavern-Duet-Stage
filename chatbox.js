@@ -12,6 +12,7 @@ export const TOOL_ICONS = {
     brush: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-3-3z"/><path d="M9 11.8c-2.2 0-4 1.8-4 4 0 1.4-.6 2.5-2 3.2 1 .6 2.3 1 3.6 1 3 0 5.4-2.3 5.4-5.2z"/></svg>',
     photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="m21 15.5-4.6-4.6L7 20"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M5.5 8.5h1M5.5 11.5h1"/></svg>',
+    mix: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v7M6 14v7M12 3v11M12 18v3M18 3v3M18 10v11"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="18" cy="8" r="2"/></svg>',
     idle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7.5v7M8.5 10.5 12 9l3.5 1.5M12 14.5l-2.5 6.5M12 14.5l2.5 6.5"/><path d="M4 21h16" opacity=".5"/></svg>',
 };
 
@@ -91,6 +92,7 @@ export function boxPrefs(s) {
     if (!b.typing || typeof b.typing !== 'object') b.typing = {};
     b.typing = { on: b.typing.on !== false, speed: Math.min(3, Math.max(0.5, Number(b.typing.speed) || 1)), style: String(b.typing.style || ''), emoji: ['none', 'some', 'lots'].includes(b.typing.emoji) ? b.typing.emoji : 'lots', color: b.typing.color !== false };
     b.autosend = autoPrefs(b.autosend);
+    if (!Array.isArray(b.mixOwn)) b.mixOwn = [];
     if (!b.idle || typeof b.idle !== 'object') b.idle = {};
     loopPrefs(b);
     return b;
@@ -100,7 +102,7 @@ export function boxPrefs(s) {
 
 const pressed = (on) => `aria-pressed="${!!on}"`;
 
-export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out = [], now = '', sign = '', thumb }) {
+export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out = [], now = '', sign = '', thumb, mix = '' }) {
     const head = (t) => `<header><b>${t}</b><button type="button" data-act="pop-close" aria-label="Close">✕</button></header>`;
     if (kind === 'voice') {
         if (!canSpeak()) return `${head('♪ Voice')}<p class="dv-note">This browser has no voices to read with.</p>`;
@@ -121,6 +123,7 @@ export function popHTML(kind, { box, textScale, size, esc, bgs, idles, idle, out
 <p class="dv-lbl">Emoji in their lines</p><div class="dv-seg" role="group" aria-label="Emoji in their lines">${[['none', 'None'], ['some', 'A few'], ['lots', 'Lots']].map(([k, l]) => `<button type="button" data-act="look-emoji" data-k="${k}" ${pressed(box.typing.emoji === k)}>${l}</button>`).join('')}</div>
 <label class="check"><input type="checkbox" data-box="typeColor" ${box.typing.color ? 'checked' : ''}> 🎨 Actions, thoughts and big words in their own color</label>`;
     }
+    if (kind === 'mix') return `${head('🎛️ Mix')}${mix}`;
     if (kind === 'send') {
         const a = box.autosend;
         return `${head('⏱️ Send by itself')}<label class="check"><input type="checkbox" data-box="autoSend" ${a.on ? 'checked' : ''}> Send my text when I leave it alone</label>

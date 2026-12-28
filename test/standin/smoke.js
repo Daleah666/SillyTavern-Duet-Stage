@@ -57,7 +57,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             const L = m.label;
             const ver = await page.evaluate(() => window.DuetStage.version);
             check(L, `the running version matches manifest.json (${WANT})`, ver === WANT, ver);
-            check(L, 'the Duet Staging look is on (title, under-bar, 8 reply types)', await page.evaluate(() => document.getElementById('duet-title')?.textContent === 'Bambi' && document.querySelectorAll('#duet-under button').length === 4 && document.querySelectorAll('#duet-sug-type option').length === 8));
+            check(L, 'the Duet Staging look is on (title, under-bar, 8 reply types)', await page.evaluate(() => document.getElementById('duet-title')?.textContent === 'Bambi' && document.querySelectorAll('#duet-under button').length === 5 && document.querySelectorAll('#duet-sug-type option').length === 8));
             check(L, 'chat lines render on the stage', await page.evaluate(() => /come sit with me/i.test(document.getElementById('duet-vn').innerText)));
             check(L, 'connection status shows the Featherless model', await page.evaluate(() => /Featherless/.test(document.getElementById('duet-sub')?.textContent || '')), await page.evaluate(() => document.getElementById('duet-sub')?.textContent));
 
@@ -88,7 +88,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             // 0.3.0 features are still wired in
             await page.click('#duet-under [data-nav="settings"]'); await sleep(400);
             const toggles = await page.evaluate(() => [...document.querySelectorAll('#duet-drawer [data-feature-toggle]')].map((x) => x.getAttribute('data-feature-toggle') + (x.checked ? '+' : '-')));
-            check(L, 'Settings lists 21 switches, all on, with suggestions, the link, the talk layout and the scene notes', toggles.length === 21 && toggles.every((t) => t.endsWith('+')) && toggles.includes('suggest+') && toggles.includes('link+') && toggles.includes('habit+') && toggles.includes('scenefill+'), toggles);
+            check(L, 'Settings lists 23 switches, all on, with suggestions, the link, the talk layout and the scene notes', toggles.length === 23 && toggles.every((t) => t.endsWith('+')) && toggles.includes('suggest+') && toggles.includes('link+') && toggles.includes('habit+') && toggles.includes('scenefill+'), toggles);
             await page.screenshot({ path: path.join(out, `${L}-settings.png`) });
 
             await page.click('#duet-drawer [data-feature-toggle="suggest"]'); await sleep(400);
@@ -240,7 +240,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             check(m.label, 'game panel on the left; her, the lines and the chat box inside the right panel', g.game.r <= g.her.l && g.her.l <= g.log.l && g.her.l <= g.comp.l && g.comp.r <= g.fig.r && g.fig.r <= g.her.r && g.fig.l > g.game.r, g);
             check(m.label, 'her [flirty] line plays her own flirty idle clip', /is-idle/.test(st.fig) && /\/characters\/bambi\/desire-flirty-cycle\.gif$/.test(st.src), st);
             const game = await page.evaluate(() => ({ bars: [...document.querySelectorAll('#duet-game [data-bar]')].map((b) => b.dataset.bar + ':' + b.dataset.value + (b.querySelector('small')?.textContent.length > 10 ? '' : '?')), mood: document.getElementById('duet-note-mood')?.placeholder, bond: document.getElementById('duet-note-bond')?.placeholder, head: document.querySelector('#duet-game .dv-ih')?.innerText, notes: [...document.querySelectorAll('#duet-game [data-note]')].map((x) => x.dataset.note + '=' + x.value), fill: !!document.querySelector('#duet-game [data-act="scene-fill"]'), level: /level/i.test(document.getElementById('duet-game').innerText) }));
-            check(m.label, "before the AI has read the scene: Card Creator's six bars, her mood from her line and the stage from the bars, empty notes, no placeholder level", game.bars.join() === 'aff:64,trust:52,spark:71,comfort:48,jeal:12,energy:80' && game.mood === 'flirty' && game.bond === 'Close friends' && /Bambi/.test(game.head) && /Crushing/i.test(game.head) && game.notes.join() === 'scene=,mood=,bond=,quest=' && game.fill && !game.level, game);
+            check(m.label, "before the AI has read the scene: eleven stats that start from Card Creator's bars, her mood from her line and the stage from the bars, empty notes, no placeholder level", game.bars.join() === 'aff:64,trust:52,spark:71,comfort:48,energy:80,heat:10,jeal:12,team:20,spell:30,loyal:50,torn:0' && game.mood === 'flirty' && game.bond === 'Close friends' && /Bambi/.test(game.head) && /Crushing/i.test(game.head) && game.notes.join() === 'scene=,mood=,bond=,quest=' && game.fill && !game.level, game);
             const duet = await page.evaluate(() => {
                 const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
                 const nav = r(document.getElementById('duet-nav')), scene = r(document.getElementById('duet-scene')), game = r(document.getElementById('duet-game'));
