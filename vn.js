@@ -13,7 +13,8 @@
 import { ensureFeatures, FEATURES, featureOn, setFeature } from './features.js';
 import { fileNameOf, isImageName, labelFromName, originalImage } from './images.js';
 import { catalogCastNames, catalogEntries, characterForFile } from './library-transfer.js';
-import { bootStand, isBoxed, place, showPicture, tidyPick } from './stand.js';
+import { bootStand, fidget, hop, isBoxed, place, showPicture, tidyPick } from './stand.js';
+import { bare, dwell, isMoving, makeIdle, mixFor } from './idle.js';
 import { relHTML, relOf, relPrompt, statusFromWords, statusOf } from './bond.js';
 import { castGridHTML, folderPrefs, foldersOf, makeFolder, putIn, tagsOf, takeOut, tidyIdeas, unfold } from './castfolders.js';
 import { shelfHTML } from './librarylook.js';
@@ -45,6 +46,9 @@ const MOOD_ALIAS = {
     nervous: 'shy', hurt: 'sad', anger: 'angry', annoyed: 'angry', surprise: 'surprised', confused: 'curious',
     thoughtful: 'thinking', sleepy: 'tired',
 };
+/* SillyTavern's own feeling names, so a clip called desire-come-here-idle.gif counts as a desire clip and not as a calm one */
+const FEELINGS = new Set(['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'desire', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise']);
+const FEELING_MOOD = { amusement: 'smug', desire: 'flirty', embarrassment: 'flustered', excitement: 'happy', sadness: 'sad', curiosity: 'curious', nervousness: 'shy', fear: 'scared' };
 const NEUTRAL = ['neutral', 'normal', 'base', 'default', 'idle', 'standing', 'stand'];
 /* Card Creator's rule for an idle clip, so both extensions agree on which of her files loop */
 const IDLE_CLIP = /\.gif$|(?:^|[-_ ])(idle|breath|cycle|bounce|sway|flourish|wave)(?:[-_. ]|$)/i;
@@ -468,7 +472,7 @@ function mount() {
   <div id="duet-under" class="dv-under">
     <button type="button" class="dv-uic" data-act="show-column" data-duet-tip="Show the SillyTavern chat column" aria-label="Show the SillyTavern chat column">${icon('chat')}</button><span class="dv-ulbl">ST chat</span>
     <button type="button" class="dv-uic" data-act="pop" data-pop="idle" data-duet-tip="Idle pose: how she stands between moods" aria-label="Idle pose">${TOOL_ICONS.idle}</button><span class="dv-ulbl">Idle pose</span>
-    <button type="button" class="dv-uic" id="duet-calm" data-act="calm" aria-pressed="false" data-duet-tip="Calm: she stands still, no idle sway" aria-label="Calm">${icon('still')}</button><span class="dv-ulbl">Calm</span>
+    <button type="button" class="dv-uic" id="duet-calm" data-act="calm" aria-pressed="false" data-duet-tip="Calm: one still pose, no loops" aria-label="Calm">${icon('still')}</button><span class="dv-ulbl">Calm</span>
     <button type="button" class="dv-uic" data-act="nav" data-nav="settings" data-duet-tip="Stage settings" aria-label="Settings">${icon('gear')}</button><span class="dv-ulbl">Settings</span>
   </div>
   <button type="button" id="duet-muse" data-act="muse" aria-label="Muse, the stage dragon" data-duet-tip="Muse">
@@ -934,6 +938,7 @@ function paintBox() {
     document.getElementById('duet-tools-btn')?.setAttribute('aria-expanded', String(b.tools));
     document.getElementById('duet-short-btn')?.setAttribute('aria-pressed', String(b.short));
     document.getElementById('duet-info-btn')?.setAttribute('aria-pressed', String(!b.noInfo));
+    for (const id of ['duet-fig-l', 'duet-fig-r']) { const f = document.getElementById(id); if (f) f.dataset.move = b.loop.move; }
     const bg = document.getElementById('duet-bg');
     if (bg) {
         const url = b.bg ? `url("/backgrounds/${encodeURIComponent(b.bg)}")` : '';
@@ -959,7 +964,7 @@ function renderPop() {
     const ch = activeChar(ctx);
     host.innerHTML = popHTML(kind, {
         box: prefs().box, textScale: Number(hooks.settings().textScale) || 1, esc, bgs: S.pop.bgs, idles: S.pop.idles,
-        idle: prefs().box.idle[ch?.avatar] || '', size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f),
+        idle: prefs().box.idle[ch?.avatar] || '', out: prefs().box.loop.out[ch?.avatar] || [], size: sizeOf(ctx, ch, ctx.chatMetadata?.duet_memory), thumb: (f) => thumb('bg', f),
     });
 }
 
@@ -1002,6 +1007,8 @@ function boxChange(el) {
     else if (k === 'typeOn') { b.typing.on = el.checked; typist.finish(); S.logSig = ''; renderLog(); }
     else if (k === 'typeSpeed') b.typing.speed = Number(el.value);
     else if (k === 'typeStyle') { b.typing.style = el.value; S.logSig = ''; renderLog(); }
+    else if (k === 'loopOn') { b.loop.on = el.checked; renderSprites().catch(() => {}); }
+    else if (k === 'loopStay') b.loop.stay = Number(el.value);
     else if (k === 'bgA') b.bgA = Number(el.value);
     else if (k === 'auto') b.voice.auto = el.checked;
     else if (k === 'actions') b.voice.actions = el.checked;
@@ -1235,16 +1242,28 @@ async function renderSprites() {
         expression: null,
     }, token);
     const expression = expressionNow();
+    const tag = moodIn(mesText(lastThem));
+    const box = prefs().box;
+    const turn = chat.filter((m) => m && !m.is_user && !m.is_system).length;
+    const felt = tag ? tag !== 'neutral' : !!expression.label && !NEUTRAL.includes(expression.label);
+    idle.meet(who);
+    idle.feel({ count: turn, look: `${tag}|${expression.label}`, sure: !!tag, stay: felt ? box.loop.stay : 0 });
+    const phase = !box.loop.on || !habitOn(ctx) ? 'feel' : idle.phase();
+    S.idlePhase = phase;
     await paintFigure('duet-fig-r', right, {
         fallbackName: right?.name || '',
         fallbackUrl: right ? thumb('avatar', right.avatar) : '',
         full: right?.avatar ? `/characters/${encodeURIComponent(right.avatar)}` : '',
-        idlePin: right ? prefs().box.idle[right.avatar] || '' : '',
+        idlePin: right ? box.idle[right.avatar] || '' : '',
+        phase,
+        calm: s.calm,
+        loops: box.loop.on && !s.calm,
+        out: right ? box.loop.out[right.avatar] || [] : [],
         pin: right ? prefs().pins[right.avatar] || '' : '',
-        mood: moodIn(mesText(lastThem)),
+        mood: tag,
         expression,
         idle: habitOn(ctx),
-        turn: chat.filter((m) => m && !m.is_user && !m.is_system).length,
+        turn,
     }, token);
     S.figFor = who;
     place();
@@ -1273,6 +1292,57 @@ function moodOfClip(path) {
     return '';
 }
 
+const idle = makeIdle();
+
+/* one word for a feeling, whichever list it came from */
+const moodWord = (x) => MOOD_ALIAS[x] || FEELING_MOOD[x] || x || '';
+function clipMood(path) {
+    const first = fileStem(path).split(/[-_ .]+/)[0];
+    return FEELINGS.has(first) ? moodWord(first) : moodOfClip(path);
+}
+
+/* Once a second: back to the loop when a feeling has had its moment, and on to the next clip when this one has had its turn */
+function idleTick() {
+    const box = prefs().box;
+    const fig = document.getElementById('duet-fig-r');
+    if (!fig || document.hidden || !box.loop.on || !habitOn(getCtx()) || S.busy && !S.quiet) return;
+    const now = Date.now();
+    fig.classList.toggle('is-listening', now - (S.typedAt || 0) < 3500);
+    if (typist.live) idle.hold();
+    idle.tick();
+    const still = prefs().calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const phase = idle.phase();
+    if (phase !== S.idlePhase || (phase === 'rest' && !still && idle.due())) {
+        renderSprites().catch((e) => console.warn('[st-duet-stage] idle', e));
+    } else if (phase === 'rest' && !still && !isMoving(fig.dataset.pic) && box.loop.move !== 'still' && now > (S.fidgetAt || 0)) {
+        if (S.fidgetAt) fidget(fig);
+        S.fidgetAt = now + 40000 + Math.random() * 40000;
+    }
+}
+
+/* you tapped her: a small hop, and one of her brighter clips or pictures for a moment */
+async function tapHer() {
+    const ctx = getCtx();
+    const ch = activeChar(ctx);
+    const fig = document.getElementById('duet-fig-r');
+    if (!ch || !fig) return;
+    hop(fig);
+    const box = prefs().box;
+    if (!box.loop.on || !habitOn(ctx) || prefs().calm || prefs().pins[ch.avatar] || S.busy || !featureOn(prefs(), 'sprites')) return;
+    const pack = await loadSprites(ch);
+    const out = box.loop.out[ch.avatar] || [];
+    const bright = ['happy', 'smug', 'flirty', 'flustered', 'surprised'];
+    const fits = (p) => bright.includes(clipMood(p)) && !out.includes(bare(p)) && !idle.isBad(p) && bare(p) !== fig.dataset.pic;
+    const clips = idleClips(ch, pack).filter((p) => isMoving(p) && fits(p));
+    let pool = clips.length ? clips : pack.list.map((x) => x.path).filter(fits);
+    while (pool.length) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        if (!featureOn(prefs(), 'cleanpics') || !(await isBoxed(pick))) { idle.touch(pick, clips.length ? 7500 : 4000); break; }
+        pool = pool.filter((p) => p !== pick);
+    }
+    await renderSprites();
+}
+
 /* her clip for this mood, else her neutral clips, else any of her clips; the line count steps through a pool */
 function pickIdleClip(clips, mood, turn) {
     if (!clips.length) return '';
@@ -1288,16 +1358,48 @@ async function paintFigure(id, ch, opts, token) {
     const name = ch?.name || opts.fallbackName || '';
     let url = '';
     let sprite = false;
-    let idle = false;
+    let loop = false;
     if (ch && featureOn(prefs(), 'sprites')) {
-        const pack = await loadSprites(ch);
+        const all = await loadSprites(ch);
         if (token !== spriteToken) return;
+        const pack = { folder: all.folder, list: all.list.filter((s) => !idle.isBad(s.path)) };
         /* on the talk layout a neutral ST expression gives way to her idle clips */
         const pinned = opts.pin && pack.list.find((s) => String(s.path).split('?')[0] === opts.pin);
         if (pinned) { url = pinned.path; sprite = true; }
+        const tidy = !pinned && featureOn(prefs(), 'cleanpics');
+        const chosen = opts.idlePin && pack.list.find((s) => String(s.path).split('?')[0] === opts.idlePin);
+        const clips = opts.idle && !opts.calm ? idleClips(ch, pack).filter((c) => !idle.isBad(c) && !(opts.out || []).includes(bare(c))) : [];
+        if (!url && opts.phase === 'act' && !idle.isBad(idle.actPath())) { url = idle.actPath(); sprite = !!url; loop = isMoving(url); }
+        if (!url && opts.phase === 'rest') {
+            /* between messages: the pose you chose, or the next clip of her loop */
+            if (chosen) url = chosen.path;
+            else if (opts.loops) {
+                const mix = mixFor(clips, { feeling: moodWord(opts.mood || String(opts.expression?.label || '')), moodOf: clipMood });
+                const wait = dwell(prefs().box.loop.pace, { alone: Date.now() - (S.stirred || 0) > 45000 });
+                url = idle.clip(mix, wait);
+                while (url && tidy && await isBoxed(url)) { idle.drop(url); url = idle.clip(mix, wait); }
+                if (token !== spriteToken) return;
+            } else if (opts.calm) {
+                /* Calm: one still pose, no loops */
+                const stills = pack.list.filter((s) => !isMoving(s.path));
+                for (const label of NEUTRAL) { url = url || bestSprite(stills, label); }
+                if (url && tidy) url = await tidyPick(url, stills);
+                if (token !== spriteToken) return;
+            }
+            if (url) { sprite = true; loop = true; }
+        }
+        /* a feeling: her own moving clip for it comes before a still */
+        if (!url && opts.loops && opts.expression?.label && !NEUTRAL.includes(opts.expression.label)) {
+            const own = clips.filter((c) => isMoving(c) && fileStem(c).split(/[-_ .]+/)[0] === opts.expression.label);
+            for (let i = 0; i < own.length && !url; i++) {
+                const c = own[(opts.turn + i) % own.length];
+                if (!tidy || !(await isBoxed(c))) { url = c; sprite = true; loop = true; }
+            }
+            if (token !== spriteToken) return;
+        }
         const label = String(opts.expression?.label || '');
         const expressive = !(opts.idle && (!label || NEUTRAL.includes(label)));
-        if (!url && expressive && opts.expression?.src && pack.folder && opts.expression.src.toLowerCase().includes(`/characters/${pack.folder.toLowerCase()}/`)) {
+        if (!url && expressive && opts.expression?.src && !idle.isBad(opts.expression.src) && pack.folder && opts.expression.src.toLowerCase().includes(`/characters/${pack.folder.toLowerCase()}/`)) {
             url = opts.expression.src;
             sprite = true;
         }
@@ -1305,19 +1407,18 @@ async function paintFigure(id, ch, opts, token) {
             url = bestSprite(pack.list, label);
             sprite = !!url;
         }
-        const tidy = !pinned && featureOn(prefs(), 'cleanpics');
-        if (url && tidy) {
+        if (opts.calm && isMoving(url)) url = bestSprite(pack.list.filter((s) => !isMoving(s.path)), label || opts.mood) || url;
+        if (url && tidy && !loop) {
             url = await tidyPick(url, pack.list);
             if (token !== spriteToken) return;
             sprite = !!url;
         }
-        const chosen = opts.idlePin && pack.list.find((s) => String(s.path).split('?')[0] === opts.idlePin);
         /* an idle pose you chose stands in for all her idle clips, so a tap on one always shows */
-        const clip = url || !opts.idle ? '' : chosen ? chosen.path : pickIdleClip(idleClips(ch, pack), opts.mood, opts.turn);
+        const clip = url || !opts.idle ? '' : chosen ? chosen.path : pickIdleClip(clips, opts.mood, opts.turn);
         if (clip && (chosen || !opts.mood || moodOfClip(clip) === opts.mood)) {
             url = clip;
             sprite = true;
-            idle = true;
+            loop = true;
         }
         if (!url && opts.mood) {
             url = bestSprite(pack.list, opts.mood);
@@ -1330,7 +1431,7 @@ async function paintFigure(id, ch, opts, token) {
         if (!url && clip) {
             url = clip;
             sprite = true;
-            idle = true;
+            loop = true;
         }
         if (!url) {
             for (const label of NEUTRAL) {
@@ -1341,7 +1442,11 @@ async function paintFigure(id, ch, opts, token) {
     }
     const small = opts.fallbackUrl || (ch ? thumb('avatar', ch.avatar) : '');
     if (!url) url = opts.full || small;
-    showPicture(fig, { url, name, sprite, idle, fallback: small });
+    showPicture(fig, {
+        url, name, sprite, idle: loop, fallback: small,
+        /* a picture that was moved away: forget it and show the next one, never an empty stage */
+        gone: sprite && id === 'duet-fig-r' && !idle.isBad(url) ? () => { idle.drop(url); spriteLists.clear(); renderSprites().catch((e) => console.warn('[st-duet-stage] idle', e)); } : null,
+    });
 }
 
 /* ---------------- chat actions ---------------- */
@@ -2267,6 +2372,7 @@ function linesOf(text) {
 }
 
 function tickOverlays() {
+    idleTick();
     const s = prefs();
     const subl = document.getElementById('duet-subl');
     const drift = document.getElementById('duet-drift');
@@ -2703,6 +2809,7 @@ const actions = {
         prefs().calm = !prefs().calm;
         savePrefs();
         renderChrome();
+        renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
     },
     continue: () => continueChat(),
     reroll: () => reroll(),
@@ -2773,6 +2880,19 @@ const actions = {
         const who = activeChar(getCtx())?.avatar;
         if (!who) return;
         if (el.dataset.path) prefs().box.idle[who] = el.dataset.path; else delete prefs().box.idle[who];
+        savePrefs();
+        renderPop();
+        renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
+    },
+    'loop-pace': (el) => { prefs().box.loop.pace = el.dataset.k; savePrefs(); renderPop(); },
+    'loop-move': (el) => { prefs().box.loop.move = el.dataset.k; savePrefs(); paintBox(); renderPop(); },
+    'loop-out': (el) => {
+        const who = activeChar(getCtx())?.avatar;
+        if (!who) return;
+        const all = prefs().box.loop.out;
+        const now = new Set(all[who] || []);
+        if (!now.delete(el.dataset.path)) now.add(el.dataset.path);
+        if (now.size) all[who] = [...now]; else delete all[who];
         savePrefs();
         renderPop();
         renderSprites().catch((e) => console.warn('[st-duet-stage] sprite', e));
@@ -3181,7 +3301,11 @@ export function bootVn(api) {
         on: () => featureOn(prefs(), 'stepaside') && habitOn(getCtx()) && document.body.classList.contains('st-duet-vn'),
         turns: () => prefs().standTurns !== false,
         you: () => featureOn(prefs(), 'youfig'),
+        tap: () => tapHer().catch((e) => console.warn('[st-duet-stage] tap', e)),
     });
+    S.stirred = Date.now();
+    for (const kind of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(kind, () => { S.stirred = Date.now(); }, { capture: true, passive: true });
+    document.getElementById('duet-ta')?.addEventListener('input', (ev) => { if (ev.isTrusted) S.typedAt = Date.now(); });
     /* SillyTavern settles on her expression a moment after the line lands. Follow it then, not at the next click */
     const holder = document.getElementById('expression-holder');
     if (holder) new MutationObserver(() => {

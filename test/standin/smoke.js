@@ -281,7 +281,7 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
             await page.screenshot({ path: path.join(out, `${m.label}-scene-yours.png`) });
             await page.evaluate(async () => { const c = window.mock.state.chat; const last = c[c.length - 1]; last.mes = 'Mm. Go on.'; last.swipes = [last.mes]; await window.mock.eventSource.emit(window.mock.eventTypes.MESSAGE_UPDATED, c.length - 1); }); await sleep(600);
             const calm = await page.evaluate(() => document.querySelector('#duet-fig-r img')?.getAttribute('src') || '');
-            check(m.label, 'a line with no mood plays one of her neutral idle clips, never the still', /\/characters\/bambi\/neutral-(chat-idle|hair-sway)\.gif$/.test(calm), calm);
+            check(m.label, 'a line with no mood leaves her in her idle loop, never on the still', /\/characters\/bambi\/(neutral-(chat-idle|hair-sway)|desire-flirty-cycle|joy-happy-breath)\.gif$/.test(calm), calm);
             await page.evaluate(() => window.mock.state.extensionSettings['st-duet-stage'].features.sprites = false); await page.evaluate(() => window.DuetStage.onFeatures()); await sleep(600);
             const noSprites = await page.evaluate(() => ({ src: document.querySelector('#duet-fig-r img')?.getAttribute('src') || '', fig: document.getElementById('duet-fig-r').className }));
             check(m.label, 'Stage sprites off still means her avatar only, no clips', !/is-idle/.test(noSprites.fig) && /^\/characters\/bambi\.png/.test(noSprites.src), noSprites);
